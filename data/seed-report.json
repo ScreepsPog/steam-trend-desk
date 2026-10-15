@@ -1,0 +1,1211 @@
+{
+  "id": "2026-10-13-seed",
+  "generatedAt": "2026-10-13T23:50:00.000Z",
+  "origin": "seed",
+  "model": "Claude research (initial report)",
+  "headline": "For a small indie team on Steam right now, the best bets are cheap-to-mid-priced ($5–20) games with a social or replayable hook: co-op-first games (deeper \"co-op only\" adventures and friendslop with progression), roguelites and roguelike deckbuilders, smaller co-op survival-crafting games, and well-scoped \"job sim\" or management games. Skip 2D platformers, puzzle games and point-and-click adventures unless you have a standout hook. Picking the category only gets you started: about 3% of releases reach 1,000 reviews, so collecting wishlists early, shipping a demo before Next Fest, and being Steam Deck Verified matter as much as the genre.",
+  "tldr": [
+    "Best odds for indies: open-world survival craft (20.8% of releases hit 1,000 reviews), farming (8.3%), roguelike deckbuilders (5.1%), simulation (4.1%) and management (3.4%), against a Steam average of 2.99%.",
+    "Worst odds: 2D platformers and point-and-click (0.18%) and puzzle games (0.34%), all heavily oversupplied.",
+    "Small teams keep breaking out with cheap social games: Schedule I (solo dev), R.E.P.O., PEAK, Meccha Chameleon ($6), How To Fish ($5–7) and RV There Yet? (built in ~8 weeks).",
+    "Price at $10–20 (under $10 only for co-op impulse buys), aim for 10k+ wishlists before launch, and expect roughly 15–25% first-week wishlist conversion.",
+    "Keep generative AI out of player-facing assets: AI-disclosed games were 33% of Q2 2026 releases but only ~10% of sales."
+  ],
+  "metrics": [
+    {
+      "area": "Market size",
+      "value": "~$17.7B in 2025 (+15%); $11.1B in H1 2026; $15B Jan–Aug 2026",
+      "implication": "The pie is growing, but mostly for the back catalog",
+      "sources": [
+        0,
+        25,
+        17
+      ]
+    },
+    {
+      "area": "New vs old",
+      "value": "New 2026 releases = 21% of H1 2026 revenue (29% two years earlier)",
+      "implication": "Your launch competes with discounted past hits",
+      "sources": [
+        25
+      ]
+    },
+    {
+      "area": "Release volume",
+      "value": "20,282 games in 2025; >700 per week by Sept 2026",
+      "implication": "Discovery is the main bottleneck",
+      "sources": [
+        3,
+        78
+      ]
+    },
+    {
+      "area": "Success rate",
+      "value": "2.99% of 2025 releases hit 1,000 reviews (2.44% in 2024)",
+      "implication": "Odds are slightly improving, not worsening",
+      "sources": [
+        3,
+        2
+      ]
+    },
+    {
+      "area": "Concentration",
+      "value": "Top 1% of paid games = 84.5% of revenue; median paid game ≈ $3.6k lifetime",
+      "implication": "Plan for the median, design for the tail",
+      "sources": [
+        22,
+        52
+      ]
+    },
+    {
+      "area": "Indie share",
+      "value": "~25% of 2025 Steam revenue (~$4.4–4.5B)",
+      "implication": "Indie hits are real but rare",
+      "sources": [
+        11
+      ]
+    },
+    {
+      "area": "AI disclosure",
+      "value": "30.8% of 2026 releases; 33% of Q2 releases but 10% of sales",
+      "implication": "Player-facing generative AI is a measurable headwind",
+      "sources": [
+        6,
+        51
+      ]
+    },
+    {
+      "area": "Engines (2025 releases)",
+      "value": "Unity 49.4%, Unreal ~20%, Godot 7.1%",
+      "implication": "Unreal earns more per game; Godot rising fast among small teams",
+      "sources": [
+        68,
+        69
+      ]
+    }
+  ],
+  "genreRates": {
+    "basis": "Share of 2025 Steam releases in each genre that reached 1,000 reviews (Chris Zukowski, How To Market A Game)",
+    "average": 2.99,
+    "rows": [
+      {
+        "genre": "Open-world survival craft",
+        "rate": 20.8,
+        "note": "Best odds, but expensive to build"
+      },
+      {
+        "genre": "Farming",
+        "rate": 8.3,
+        "note": "Small supply, loyal audience"
+      },
+      {
+        "genre": "Roguelike deckbuilder",
+        "rate": 5.1,
+        "note": "Kept hot by Slay the Spire 2"
+      },
+      {
+        "genre": "Simulation",
+        "rate": 4.1,
+        "note": "Large and reliable"
+      },
+      {
+        "genre": "Management",
+        "rate": 3.4,
+        "note": "Crafty-buildy sweet spot"
+      },
+      {
+        "genre": "Racing",
+        "rate": 2.1,
+        "note": "Rising indie/niche racers"
+      },
+      {
+        "genre": "Puzzle",
+        "rate": 0.34,
+        "note": "14 of 4,022 releases"
+      },
+      {
+        "genre": "2D platformer",
+        "rate": 0.18,
+        "note": "3 of 1,658 releases"
+      },
+      {
+        "genre": "Point-and-click",
+        "rate": 0.18,
+        "note": "Worst odds"
+      }
+    ]
+  },
+  "breakouts": [
+    {
+      "name": "Slay the Spire 2",
+      "appid": 2868840,
+      "price": "$25",
+      "note": "Early access, Godot. ~7.1M Steam copies in four months; peaked at 574,638 CCU.",
+      "tier": "indie"
+    },
+    {
+      "name": "Meccha Chameleon",
+      "price": "$6",
+      "note": "2026's top game by Steam units (~$71.3M).",
+      "tier": "indie"
+    },
+    {
+      "name": "How To Fish",
+      "price": "$5–7",
+      "note": ">6.3M units in August 2026 alone.",
+      "tier": "indie"
+    },
+    {
+      "name": "Big Walk",
+      "price": "$15–20",
+      "note": ">1.6M Steam units in August; co-op-only adventure with proximity chat.",
+      "tier": "indie"
+    },
+    {
+      "name": "Mewgenics",
+      "appid": 686060,
+      "price": "$30",
+      "note": "1.8M copies by mid-May 2026.",
+      "tier": "indie"
+    },
+    {
+      "name": "Schedule I",
+      "appid": 3164500,
+      "note": "Solo developer; ~$151M Steam gross in 2025.",
+      "tier": "indie"
+    },
+    {
+      "name": "R.E.P.O.",
+      "appid": 3241660,
+      "note": "~$147M Steam gross in 2025; friendslop genre peak of 281k CCU.",
+      "tier": "indie"
+    },
+    {
+      "name": "PEAK",
+      "appid": 3527290,
+      "price": "$7.99",
+      "note": "~$87M Steam gross in 2025.",
+      "tier": "indie"
+    },
+    {
+      "name": "ARC Raiders",
+      "appid": 1808500,
+      "note": "12M copies, 481,966 Steam peak; took extraction mainstream.",
+      "tier": "aaa"
+    },
+    {
+      "name": "Marathon",
+      "appid": 3065800,
+      "note": "Cautionary tale: ~1.2M copies, 88k Steam peak. Onboarding beat production values.",
+      "tier": "aaa"
+    },
+    {
+      "name": "Project Zomboid",
+      "appid": 108600,
+      "note": "Build 42 drove a 121k CCU all-time high in summer 2026 — updates revive evergreens.",
+      "tier": "indie"
+    }
+  ],
+  "sections": [
+    {
+      "id": "predictors",
+      "title": "Indie playbook: what predicts success",
+      "summary": "Wishlists, an early demo and Next Fest momentum, a $10–20 price, and a co-op hook are the most repeated success factors.",
+      "findings": [
+        {
+          "text": "First-week wishlist conversion medians: ~15% under 5k wishlists, 20% at 5k–40k, 23% at 40k–100k, 25% at 100k+.",
+          "kind": "data",
+          "sources": [
+            35,
+            41
+          ]
+        },
+        {
+          "text": "Wishlists don't go stale — conversion was flat (~8%) regardless of wishlist age.",
+          "kind": "data",
+          "sources": [
+            36
+          ]
+        },
+        {
+          "text": "June 2026 Next Fest had a record 4,382 demos (+66% YoY). Median gain ~806 wishlists (survey) or ~200 (all demos); demos released well before the Fest earned ~2.5x the median.",
+          "kind": "data",
+          "sources": [
+            26,
+            40
+          ]
+        },
+        {
+          "text": "Breakout hits cluster at $5–20; co-op at that price turns one purchase into a four-copy friend-group buy.",
+          "kind": "data",
+          "sources": [
+            42,
+            9
+          ]
+        },
+        {
+          "text": "Co-op games grossed $4.1B on Steam in H1 2025, an all-time high; all of H1 2025's top five sellers by copies were co-op.",
+          "kind": "data",
+          "sources": [
+            47
+          ]
+        },
+        {
+          "text": "Only 13.1% of releases in a September 2026 week got >50 reviews; nearly half of 2025 releases never reached 10 reviews.",
+          "kind": "data",
+          "sources": [
+            43
+          ]
+        },
+        {
+          "text": "Avoid launching in Next Fest weeks, major sales, or next to heavyweight launches — Slay the Spire 2's launch day overshadowed Marathon's.",
+          "kind": "opinion",
+          "sources": [
+            15
+          ]
+        }
+      ]
+    },
+    {
+      "id": "economics",
+      "title": "Indie economics",
+      "summary": "The median paid Steam game earns a few thousand dollars; the top 1% take most of the money. Small teams still break out, usually with tightly scoped co-op or replayable games.",
+      "findings": [
+        {
+          "text": "Median paid Steam game ≈ $3.5–3.6k lifetime; 90th percentile ≈ $236k; top 1% starts at ≈ $15.9M.",
+          "kind": "data",
+          "sources": [
+            52
+          ]
+        },
+        {
+          "text": "~40% of 2025 releases didn't recoup the $100 Steam Direct fee; only ~300 of ~20,000 crossed $1M.",
+          "kind": "data",
+          "sources": [
+            53,
+            17
+          ]
+        },
+        {
+          "text": "SteamDB counts more than 21,000 Steam releases in 2025; much of the 2026 growth is AI-flagged.",
+          "kind": "data",
+          "sources": [
+            78,
+            49
+          ]
+        },
+        {
+          "text": "RV There Yet? (1.3M+ sold, built in ~8 weeks) and solo-dev Schedule I show small scope can win; Big Walk took six years.",
+          "kind": "data",
+          "sources": [
+            57,
+            58
+          ]
+        }
+      ]
+    },
+    {
+      "id": "platform",
+      "title": "Platform factors for small teams",
+      "summary": "Deck Verified now also covers the Steam Machine, Simplified Chinese is close to English in Valve's survey, disclosed AI undersells, and Unreal out-earns per game while Godot grows fastest.",
+      "findings": [
+        {
+          "text": "Valve says Deck Verified games are also Verified on the Steam Machine (launched June 29, 2026).",
+          "kind": "data",
+          "sources": [
+            62,
+            61
+          ]
+        },
+        {
+          "text": "Deck-heavy games skew cozy, pixel-art and controller-friendly, and often sell another ~50k on Switch.",
+          "kind": "data",
+          "sources": [
+            34
+          ]
+        },
+        {
+          "text": "Simplified Chinese was 31.39% of Valve's Sept 2026 hardware survey vs English 34.20% (survey has known anomalies).",
+          "kind": "data",
+          "sources": [
+            63,
+            64
+          ]
+        },
+        {
+          "text": "AI-flagged games reach ≥100 reviews at ~55% of the non-AI rate; Valve only requires disclosure for AI content that ships to players.",
+          "kind": "data",
+          "sources": [
+            6,
+            65
+          ]
+        },
+        {
+          "text": "SteamDB counts 3,358 Unreal games released on Steam in 2025; top 50 new Unreal games grossed ~$1.8B vs ~$930M for the top 50 Unity games.",
+          "kind": "data",
+          "sources": [
+            69,
+            68
+          ]
+        },
+        {
+          "text": "Godot releases on Steam: ~375 (2023) → ~819 (2024) → ~1,229 (2025); 47% of GMTK Game Jam 2026 entries.",
+          "kind": "data",
+          "sources": [
+            13,
+            73
+          ]
+        }
+      ]
+    },
+    {
+      "id": "genres",
+      "title": "Genre momentum",
+      "summary": "Roguelites, life sims, idlers and racing are rising among 50k+ sellers; JRPGs, RTS and survival horror are falling. Co-op is growing in new shapes rather than saturating.",
+      "findings": [
+        {
+          "text": "Among new games selling >50k copies, Roguelite rose 39 spots to #1 and Roguelike 37 to #2 between 2021 and 2025; Life Sim +31, Racing +22, Idler +46.",
+          "kind": "data",
+          "sources": [
+            20
+          ]
+        },
+        {
+          "text": "JRPG, RTS and turn-based strategy fell 24, 17 and 19 spots — likely displaced by roguelite hybrids.",
+          "kind": "opinion",
+          "sources": [
+            20
+          ]
+        },
+        {
+          "text": "Combined friendslop CCU peaked at 197k (Lethal Company), 281k (R.E.P.O.) and ~350k (Meccha Chameleon). Leaders take ~50% of genre playtime, then fade to ~10% within 3–9 months.",
+          "kind": "data",
+          "sources": [
+            23,
+            24
+          ]
+        },
+        {
+          "text": "Deeper \"co-op only\" games (Big Walk, We Were Here, Wheelmates) and friendslop with permanent progression (Grain Rot) are flagged as the next step.",
+          "kind": "opinion",
+          "sources": [
+            27,
+            18
+          ]
+        },
+        {
+          "text": "Idle/incremental demand is real but supply is flooding: 1,087 idlers launched by late July 2026, 54 in one September week.",
+          "kind": "data",
+          "sources": [
+            33
+          ]
+        },
+        {
+          "text": "Lo-fi horror does well on Twitch but converts poorly on Steam; co-op horror and horror hybrids convert better.",
+          "kind": "opinion",
+          "sources": [
+            9
+          ]
+        },
+        {
+          "text": "Sandbox is the most reliably bankable genre by median and top-decile revenue; 2D and 3D platformers are the worst.",
+          "kind": "data",
+          "sources": [
+            52
+          ]
+        }
+      ]
+    },
+    {
+      "id": "playing",
+      "title": "Market context: what people are playing",
+      "summary": "Concurrent-player charts measure engagement, not sales. The top of SteamDB's charts is dominated by long-running free-to-play and live-service games; the useful signals for a new game are the outliers.",
+      "findings": [
+        {
+          "text": "Counter-Strike 2 (~1.06M), Dota 2 (~916k) and PUBG (~408k) led concurrent players on Oct 13, 2026, followed by AION 2, Bongo Cat, FiveM, Deadlock, Apex Legends, ARC Raiders and WARDOGS.",
+          "kind": "data",
+          "sources": [
+            8,
+            76
+          ]
+        },
+        {
+          "text": "SteamDB logged a record 43,505,724 concurrent Steam users on Oct 11, 2026 (≈14.46M in-game), beating March 2026's 42.69M.",
+          "kind": "data",
+          "sources": [
+            77
+          ]
+        },
+        {
+          "text": "Two \"desktop companion\" idlers — Bongo Cat and TBH: Task Bar Hero — sit in the top 20 by concurrent players.",
+          "kind": "data",
+          "sources": [
+            8,
+            76
+          ]
+        },
+        {
+          "text": "79% of H1 2026 Steam revenue came from games released before 2026.",
+          "kind": "data",
+          "sources": [
+            25
+          ]
+        },
+        {
+          "text": "ARC Raiders sold ~12M copies vs Marathon's ~1.2M; Alinea's Rhys Elliott attributes the gap to how quickly players understand the core loop.",
+          "kind": "opinion",
+          "sources": [
+            10,
+            59
+          ]
+        }
+      ]
+    },
+    {
+      "id": "outlook",
+      "title": "Outlook for indies (12–24 months)",
+      "summary": "Analyst opinion: co-op keeps evolving, roguelite hybrids keep eating older genres, cheap compressed games keep winning share, and stylized, performant games benefit from rising hardware costs.",
+      "findings": [
+        {
+          "text": "Co-op-only games and friendslop with progression are expected to be the next wave.",
+          "kind": "opinion",
+          "sources": [
+            27
+          ]
+        },
+        {
+          "text": "Steam is gradually reducing its reliance on new releases; update-driven evergreens remain the best long-term model.",
+          "kind": "opinion",
+          "sources": [
+            17
+          ]
+        },
+        {
+          "text": "AI-disclosed games could pass 50% of Steam releases in 2027–2028.",
+          "kind": "opinion",
+          "sources": [
+            49
+          ]
+        },
+        {
+          "text": "Unreleased games with momentum: Dear Passengers (>2M wishlists), Wardogs, Sally Face 2, Phantom Blade Zero, Rerouted, Heatwarped.",
+          "kind": "data",
+          "sources": [
+            18,
+            75
+          ]
+        }
+      ]
+    }
+  ],
+  "niches": [
+    {
+      "name": "Open-world survival craft (smaller, co-op-first)",
+      "why": "20.8% hit rate on only ~72 releases in 2025."
+    },
+    {
+      "name": "Farming / cozy life sim with depth",
+      "why": "8.3% hit rate, few releases, plays well on Deck and Switch."
+    },
+    {
+      "name": "Co-op-only adventures and puzzles",
+      "why": "Big Walk and Wheelmates show demand; few designed-for-co-op games exist."
+    },
+    {
+      "name": "\"Job sim\" fantasies at $15–20",
+      "why": "ReStory (~500k) and Iron Nest (~650k) prove the format."
+    },
+    {
+      "name": "Automation/factory with a twist",
+      "why": "Sandustry sold >200k at $10–15."
+    },
+    {
+      "name": "Management/sim with roguelite structure",
+      "why": "Combines two rising tag clusters."
+    }
+  ],
+  "avoid": [
+    "2D platformers",
+    "Puzzle games",
+    "Point-and-click adventures",
+    "Generic idlers with AI art",
+    "Solo lo-fi horror relying on Twitch"
+  ],
+  "recommendations": [
+    "Pick from the hungry genres, then run a comps test: pull 2–3 years of releases in your tag, find the first game your team could realistically make, and check that games around it earned enough.",
+    "Build co-op in from day one if it fits the fantasy, and add persistent progression to outlast the 3–9 month friendslop fade.",
+    "Scope small, price at $10–20, and use early access when the loop is fun but content is thin.",
+    "Put the Steam page up early, ship a demo months before Next Fest, and treat playtests as marketing. Aim for 10k+ wishlists before launch.",
+    "Hit Steam Deck Verified at launch — it carries over to the Steam Machine.",
+    "Localize Simplified Chinese at launch.",
+    "Keep generative AI out of player-facing assets; AI in the toolchain needs no disclosure.",
+    "Unreal for 3D fidelity, large worlds or networked multiplayer; Godot/Unity for 2D, idle or microgenre games."
+  ],
+  "caveats": [
+    "Nearly all revenue and unit figures are third-party estimates; Valve doesn't publish per-game sales.",
+    "Release counts for 2025 range from ~20,000 to ~23,100 depending on definitions and snapshot dates.",
+    "Concurrent-player snapshots shift daily; Valve's hardware survey has known anomalies.",
+    "Forward-looking statements are analyst opinion."
+  ],
+  "sources": [
+    {
+      "title": "Alinea Analytics: Steam earned $15B (GameDev Reports)",
+      "url": "https://gamedevreports.substack.com/p/alinea-analytics-steam-earned-15"
+    },
+    {
+      "title": "iXBT: Steam's best first half in history",
+      "url": "https://ixbt.games/en/news/2026/07/11/423140-analitiki-steam-pokazal-lucsee-pervoe-polugodie-v-istorii.html"
+    },
+    {
+      "title": "Softonic: more games than ever, <3% got 1,000 reviews",
+      "url": "https://en.softonic.com/articles/in-2025-more-games-were-uploaded-to-steam-than-ever-before-but-less-than-3-have-received-a-thousand-reviews"
+    },
+    {
+      "title": "GamesRadar: 20,282 Steam games in 2025, 608 got 1,000 reviews",
+      "url": "https://www.gamesradar.com/games/a-terrifying-20-282-games-were-released-on-steam-in-2025-and-just-608-managed-to-get-1-000-reviews-expert-finds-we-might-be-in-a-bit-of-an-indie-golden-age/"
+    },
+    {
+      "title": "VGTimes: top 1% of Steam games earn 84.5% of revenue",
+      "url": "https://vgtimes.com/gaming-news/164749-steam-revenue-report-shows-the-top-1-of-games-earn-84.5-of-revenue.html"
+    },
+    {
+      "title": "VoxBooster: indie game statistics 2026",
+      "url": "https://voxbooster.com/blog/indie-game-statistics-2026/"
+    },
+    {
+      "title": "GamesRadar: study of 53,000 Steam games on AI",
+      "url": "https://www.gamesradar.com/games/steam-study-of-over-53-000-games-finds-60-90-percent-of-the-growth-in-monthly-releases-on-valves-store-is-from-games-using-ai-and-almost-none-of-them-make-money/"
+    },
+    {
+      "title": "OtakuKart: AI titles drive up to 90% of new releases",
+      "url": "https://otakukart.com/steam-study-of-53000-games-finds-ai-titles-drive-up-to-90-of-new-releases-but-few-become-commercial-hits/"
+    },
+    {
+      "title": "Steam most-played chart (steamdb.com mirror)",
+      "url": "https://www.steamdb.com/en/tools/steam-charts"
+    },
+    {
+      "title": "GameDiscoverCo: July 2026's top new PC and console games",
+      "url": "https://newsletter.gamediscover.co/p/july-2026s-top-new-pc-and-console"
+    },
+    {
+      "title": "GamesRadar: Marathon sold ~1.2M copies",
+      "url": "https://www.gamesradar.com/games/fps/marathon-sold-just-1-2-million-copies-with-nearly-70-percent-on-steam-analyst-estimates-it-hasnt-exactly-made-the-splash-sony-and-bungie-wanted/"
+    },
+    {
+      "title": "Tech4Gamers: 25% of Steam's 2025 revenue from indies",
+      "url": "https://tech4gamers.com/25-steams-revenue-in-2025-from-indie-titles/"
+    },
+    {
+      "title": "Inven Global: Steam's first-half earnings",
+      "url": "https://www.invenglobal.com/articles/23714/steam-earns-167-trillion-in-first-half-alone"
+    },
+    {
+      "title": "GamesRadar: Godot Steam stats show exponential growth",
+      "url": "https://www.gamesradar.com/games/roguelike/steam-stats-for-slay-the-spire-2s-engine-godot-show-strong-signs-of-exponential-growth/"
+    },
+    {
+      "title": "Icon-Era: roguelike sales statistics",
+      "url": "https://icon-era.com/statistics/roguelike-sales"
+    },
+    {
+      "title": "Allkeyshop: Slay the Spire 2 sales records",
+      "url": "https://www.allkeyshop.com/blog/slay-the-spire-2-sales-records-news-d/"
+    },
+    {
+      "title": "GameDiscoverCo: February 2026's top-selling new Steam games",
+      "url": "https://newsletter.gamediscover.co/p/february-2026s-top-selling-new-steam"
+    },
+    {
+      "title": "Alinea Analytics: Steam is having another record year",
+      "url": "https://alineaanalytics.substack.com/p/steam-is-having-another-record-year"
+    },
+    {
+      "title": "GameDiscoverCo: August 2026's top new PC and console games",
+      "url": "https://newsletter.gamediscover.co/p/august-2026s-top-new-pc-and-console"
+    },
+    {
+      "title": "Wikipedia: Yapyap",
+      "url": "https://en.wikipedia.org/wiki/Yapyap"
+    },
+    {
+      "title": "GameDiscoverCo: how have the genres of hit PC games changed",
+      "url": "https://newsletter.gamediscover.co/p/how-have-the-genres-of-hit-pc-games"
+    },
+    {
+      "title": "GameDiscoverCo: which genres have ruled Steam",
+      "url": "https://newsletter.gamediscover.co/p/which-genres-have-ruled-steam-a-new"
+    },
+    {
+      "title": "GamesRadar: the whole history of Steam's economy",
+      "url": "https://www.gamesradar.com/games/behold-the-whole-history-of-steams-economy-in-one-picture-the-top-1-percent-of-games-earn-84-5-percent-of-estimated-revenue-and-most-games-barely-make-anything/"
+    },
+    {
+      "title": "How To Market A Game: is friendslop saturated?",
+      "url": "https://howtomarketagame.com/2026/07/30/is-friendslop-saturated/"
+    },
+    {
+      "title": "Game World Observer: friendslop niche not oversaturated",
+      "url": "https://gameworldobserver.com/2026/08/03/analyst-there-are-many-games-in-the-friendslap-niche-but-it-is-not-oversaturated"
+    },
+    {
+      "title": "Tom's Hardware: Steam sales topped $11B in H1 2026",
+      "url": "https://www.tomshardware.com/video-games/pc-gaming/steam-sales-reportedly-topped-usd11-billion-during-h1-2026-due-to-shifting-trends-staggering-growth-driven-by-influx-of-chinese-players-and-booming-legacy-catalogues"
+    },
+    {
+      "title": "GameDiscoverCo: who won June 2026's Steam Next Fest",
+      "url": "https://newsletter.gamediscover.co/p/who-won-june-2026s-steam-next-fest"
+    },
+    {
+      "title": "GameDiscoverCo: will Big Walk's 1M sales usher in co-op-only games",
+      "url": "https://newsletter.gamediscover.co/p/will-big-walks-1m-sales-usher-in"
+    },
+    {
+      "title": "GameDiscoverCo: Steam games with CCU staying power",
+      "url": "https://newsletter.gamediscover.co/p/steam-games-with-ccu-staying-power"
+    },
+    {
+      "title": "PokeIndie: game genre study 2026",
+      "url": "https://pokeindie.com/blog/game-genre-study-2026-which-genres-are-worth-building"
+    },
+    {
+      "title": "CB Insights: Bungie",
+      "url": "https://www.cbinsights.com/company/bungie-software"
+    },
+    {
+      "title": "GameDev Reports: GameDiscoverCo top games on Steam",
+      "url": "https://gamedevreports.substack.com/p/gamediscoverco-top-games-on-steam-226"
+    },
+    {
+      "title": "How To Market A Game: the optimistic case for indie games",
+      "url": "https://howtomarketagame.com/2025/11/04/the-optimistic-case-that-indie-games-are-in-a-golden-age-right-now/"
+    },
+    {
+      "title": "PC Gamer: 54 idle games released on Steam last week",
+      "url": "https://www.pcgamer.com/gaming-industry/steam-week-in-review-54-idle-games-released-on-steam-last-week-and-many-look-eerily-similar/"
+    },
+    {
+      "title": "GameDiscoverCo: Steam Deck's biggest 2026 games",
+      "url": "https://newsletter.gamediscover.co/p/what-are-steam-decks-biggest-2026"
+    },
+    {
+      "title": "How To Market A Game: benchmarks",
+      "url": "https://howtomarketagame.com/benchmarks/"
+    },
+    {
+      "title": "How To Market A Game: do wishlists get old?",
+      "url": "https://howtomarketagame.com/2025/01/27/do-wishlists-get-old/"
+    },
+    {
+      "title": "Presskit: indie game marketing timeline",
+      "url": "https://presskit.gg/field-guides/indie-game-marketing-timeline"
+    },
+    {
+      "title": "Alinea Analytics: Steam reached highest (GameDev Reports)",
+      "url": "https://gamedevreports.substack.com/p/alinea-analytics-steam-reached-highest"
+    },
+    {
+      "title": "GameDiscoverCo: who won February 2026's Steam Next Fest",
+      "url": "https://newsletter.gamediscover.co/p/who-won-february-2026s-steam-next"
+    },
+    {
+      "title": "Steam Page Analyzer: after Steam Next Fest",
+      "url": "https://www.steampageanalyzer.com/blog/after-steam-next-fest"
+    },
+    {
+      "title": "Rec0ded88: Steam wishlist statistics",
+      "url": "https://rec0ded88.com/statistics/steam-wishlists/"
+    },
+    {
+      "title": "AppMagic: friendslop Steam games 2025",
+      "url": "https://appmagic.rocks/blog/friendslop-steam-games-2025"
+    },
+    {
+      "title": "MP1st: half of 2025 Steam games have <10 reviews",
+      "url": "https://mp1st.com/news/18k-games-released-steam-2025-half-have-10-reviews"
+    },
+    {
+      "title": "Steam Page Analyzer: the median Steam game in 2026",
+      "url": "https://www.steampageanalyzer.com/blog/median-steam-game-2026"
+    },
+    {
+      "title": "Wikipedia: Slay the Spire II",
+      "url": "https://en.wikipedia.org/wiki/Slay_the_Spire_II"
+    },
+    {
+      "title": "GamesRadar: Big Walk couch co-op",
+      "url": "https://www.gamesradar.com/games/co-op/big-walk-couch-co-op/"
+    },
+    {
+      "title": "Alinea Analytics: co-op games generated $4.1B (GameDev Reports)",
+      "url": "https://gamedevreports.substack.com/p/alinea-analytics-co-op-games-generated"
+    },
+    {
+      "title": "AI and Games: 10 predictions for AI in games",
+      "url": "https://www.aiandgames.com/p/10-predictions-for-ai-in-games-for"
+    },
+    {
+      "title": "PC Gamer: more than half of Steam games may disclose AI by 2027–28",
+      "url": "https://www.pcgamer.com/gaming-industry/steam-week-in-review-take-cover-because-it-looks-like-more-than-half-of-steam-games-will-have-an-ai-disclosure-by-2027-2028/"
+    },
+    {
+      "title": "Yahoo: 20,282 games released on Steam in 2025",
+      "url": "https://tech.yahoo.com/gaming/articles/terrifying-20-282-games-were-181346503.html"
+    },
+    {
+      "title": "Sulka Haro: three years of AI on Steam",
+      "url": "https://fragwyz.substack.com/p/three-years-of-ai-on-steam"
+    },
+    {
+      "title": "WeLoveIt: Steam revenue report",
+      "url": "https://weloveit.io/developers/steam-revenue-report/"
+    },
+    {
+      "title": "GamesRadar: 5,000+ games didn't recover the $100 fee",
+      "url": "https://www.gamesradar.com/games/over-5-000-games-released-on-steam-this-year-didnt-make-enough-money-to-recover-the-usd100-fee-to-put-a-game-on-valves-store-research-estimates/"
+    },
+    {
+      "title": "Shane the Gamer: indie games statistics",
+      "url": "https://www.shanethegamer.com/research/indie-games-statistics/"
+    },
+    {
+      "title": "Notebookcheck: Steam economy study",
+      "url": "https://www.notebookcheck.net/A-massive-Steam-economy-study-reveals-top-1-of-games-earn-nearly-85-of-all-revenue.1375617.0.html"
+    },
+    {
+      "title": "Video Game Insights: indie games on Steam (GameDev Reports)",
+      "url": "https://gamedevreports.substack.com/p/video-game-insights-indie-games-on"
+    },
+    {
+      "title": "Wikipedia: RV There Yet?",
+      "url": "https://en.wikipedia.org/wiki/RV_There_Yet%3F"
+    },
+    {
+      "title": "Wikipedia: Big Walk",
+      "url": "https://en.wikipedia.org/wiki/Big_Walk"
+    },
+    {
+      "title": "Games.gg: Marathon sales analyst estimate",
+      "url": "https://games.gg/news/marathon-sales-analyst-estimate-bungie-sony/"
+    },
+    {
+      "title": "GameDev Reports: which games are successful (GameDiscoverCo)",
+      "url": "https://gamedevreports.substack.com/p/gamediscoverco-which-games-are-successful?open=false"
+    },
+    {
+      "title": "StraySpark: Steam Machine Verified checklist",
+      "url": "https://www.strayspark.studio/blog/steam-machine-verified-checklist-indie-developers-2026"
+    },
+    {
+      "title": "PC Guide: Deck Verified games are Verified on Steam Machine",
+      "url": "https://www.pcguide.com/news/valve-confirms-steam-deck-verified-games-are-already-verified-on-steam-machine-with-fewer-constraints/"
+    },
+    {
+      "title": "Steam Hardware & Software Survey",
+      "url": "https://store.steampowered.com/hwsurvey/Steam-Hardware-Software-Survey-Welcome-to-Steam"
+    },
+    {
+      "title": "Abit: Steam hardware survey bug",
+      "url": "https://abit.ee/en/games/steam-hardware-survey-vram-bug-valve-statistics-simplified-chinese-gpu-market-share-windows-en"
+    },
+    {
+      "title": "Anusutra: Steam AI disclosure policy explained",
+      "url": "https://tech.anusutra.in/ai-generated-assets-steam-disclosure-policy-explained"
+    },
+    {
+      "title": "PapoGames: Steam AI disclosure 2026",
+      "url": "https://papogames.com/en/blog/steam-ai-disclosure-2026"
+    },
+    {
+      "title": "Llama Griffin: Steam Next Fest June 2026 data",
+      "url": "https://www.llamagriffin.com/Data/SteamNextFestJune2026/part-2.html"
+    },
+    {
+      "title": "GameDiscoverCo: how's PC game engine usage changing",
+      "url": "https://newsletter.gamediscover.co/p/hows-pc-game-engine-usage-changing"
+    },
+    {
+      "title": "SteamDB: Unreal Engine games released per year",
+      "url": "https://steamdb.info/stats/releases/?tech=Engine.Unreal"
+    },
+    {
+      "title": "devtodev: game market overview (Feb 2025)",
+      "url": "https://www.devtodev.com/resources/articles/game-market-overview-the-most-important-reports-published-in-february-2025"
+    },
+    {
+      "title": "Stratrix: Unity vs Unreal",
+      "url": "https://www.stratrix.com/moat-anatomy/unity-vs-unreal-the-game-engine"
+    },
+    {
+      "title": "WN Hub: engine analytics",
+      "url": "https://wnhub.io/news/analytics/item-50801"
+    },
+    {
+      "title": "Game World Observer: Godot most popular at GMTK Game Jam 2026",
+      "url": "https://gameworldobserver.com/2026/07/29/unity-is-no-longer-the-leader-godot-has-become-the-most-popular-engine-at-gmtk-game-jam-2026"
+    },
+    {
+      "title": "GDC 2026 State of the Game Industry",
+      "url": "https://gdconf.com/article/gdc-2026-state-of-the-game-industry-reveals-impact-of-layoffs-generative-ai-and-more/"
+    },
+    {
+      "title": "DualShockers: upcoming friendslop games",
+      "url": "https://www.dualshockers.com/upcoming-friendslop-games-to-watch-in-2026-and-beyond/"
+    },
+    {
+      "title": "SteamDB: most played games (live charts)",
+      "url": "https://steamdb.info/charts/"
+    },
+    {
+      "title": "SteamDB: Steam concurrent users chart",
+      "url": "https://steamdb.info/app/753/charts/"
+    },
+    {
+      "title": "SteamDB: games released on Steam per year",
+      "url": "https://steamdb.info/stats/releases/"
+    }
+  ],
+  "chartSnapshot": {
+    "fetchedAt": "2026-10-13T20:00:00.000Z",
+    "ok": true,
+    "games": [
+      {
+        "rank": 1,
+        "name": "Counter-Strike 2",
+        "current": 1060467,
+        "peakToday": 1196213,
+        "appid": 730
+      },
+      {
+        "rank": 2,
+        "name": "Dota 2",
+        "current": 915822,
+        "peakToday": 930930,
+        "appid": 570
+      },
+      {
+        "rank": 3,
+        "name": "PUBG: BATTLEGROUNDS",
+        "current": 407551,
+        "peakToday": 664689,
+        "appid": 578080
+      },
+      {
+        "rank": 4,
+        "name": "AION 2",
+        "current": 312413,
+        "peakToday": 367485
+      },
+      {
+        "rank": 5,
+        "name": "Bongo Cat",
+        "current": 184614,
+        "peakToday": 188874,
+        "appid": 3419430
+      },
+      {
+        "rank": 6,
+        "name": "FiveM",
+        "current": 163514,
+        "peakToday": 198604
+      },
+      {
+        "rank": 7,
+        "name": "Deadlock",
+        "current": 146391,
+        "peakToday": 214397,
+        "appid": 1422450
+      },
+      {
+        "rank": 8,
+        "name": "Apex Legends",
+        "current": 129129,
+        "peakToday": 213036,
+        "appid": 1172470
+      },
+      {
+        "rank": 9,
+        "name": "ARC Raiders",
+        "current": 128809,
+        "peakToday": 152547,
+        "appid": 1808500
+      },
+      {
+        "rank": 10,
+        "name": "WARDOGS",
+        "current": 114570,
+        "peakToday": 166571
+      }
+    ]
+  },
+  "categories": [
+    {
+      "name": "Co-op-only adventure",
+      "verdict": "build",
+      "trend": "rising",
+      "pitch": "Designed-for-co-op games with an ending, not just chaos. Demand is proven and few teams make them well.",
+      "odds": "Big Walk sold >1.6M Steam units in Aug 2026; Wheelmates hit 370k wishlists",
+      "price": "$15–20",
+      "scope": "2–6 people, 12–24 months",
+      "examples": [
+        {
+          "name": "Big Walk",
+          "note": ">1.6M units in August"
+        },
+        {
+          "name": "We Were Here series"
+        },
+        {
+          "name": "Wheelmates",
+          "note": "370k wishlists"
+        }
+      ],
+      "winningHook": "Communication mechanics (proximity chat, split information) that make streams entertaining",
+      "risks": "Netcode and long build times; Big Walk took six years",
+      "engineFit": "Unreal or Unity for 3D networked play",
+      "sources": [
+        27,
+        46
+      ]
+    },
+    {
+      "name": "Friendslop with progression",
+      "verdict": "build",
+      "trend": "rising",
+      "pitch": "Cheap 4-player chaos games, now with persistent progression so they outlast the usual 3–9 month fade.",
+      "odds": "Genre CCU peaks: 197k → 281k → ~350k; a minor entry sold 624k in a week",
+      "price": "$5–10",
+      "scope": "1–4 people, 2–9 months",
+      "examples": [
+        {
+          "name": "R.E.P.O.",
+          "appid": 3241660,
+          "note": "~$147M in 2025"
+        },
+        {
+          "name": "PEAK",
+          "appid": 3527290,
+          "note": "~$87M at $7.99"
+        },
+        {
+          "name": "Meccha Chameleon",
+          "note": "2026's top seller by units"
+        },
+        {
+          "name": "Grain Rot",
+          "note": ">200k at ~$9"
+        }
+      ],
+      "winningHook": "One funny, clippable core loop plus a reason to come back",
+      "risks": "Hit-driven; leaders lose ~80% of share within months",
+      "engineFit": "Unity or Godot for speed; Unreal if physics or visuals are the hook",
+      "sources": [
+        23,
+        24,
+        42
+      ]
+    },
+    {
+      "name": "Roguelite / roguelike deckbuilder",
+      "verdict": "build",
+      "trend": "rising",
+      "pitch": "The #1 and #2 tags among 50k+ sellers. Replayability carries reviews and streams.",
+      "odds": "5.1% of deckbuilders hit 1,000 reviews; Roguelite rose 39 spots to #1",
+      "price": "$10–25",
+      "scope": "1–4 people, 12–24 months",
+      "examples": [
+        {
+          "name": "Slay the Spire 2",
+          "appid": 2868840,
+          "note": "~7.1M copies"
+        },
+        {
+          "name": "Mewgenics",
+          "appid": 686060,
+          "note": "1.8M copies"
+        },
+        {
+          "name": "How Many Dudes?",
+          "note": "173k in week one"
+        }
+      ],
+      "winningHook": "A fresh theme or a hybrid (autobattler, management, co-op) on a tight loop",
+      "risks": "Quality bar raised by Slay the Spire 2; lots of me-too entries",
+      "engineFit": "Godot or Unity",
+      "sources": [
+        20,
+        14
+      ]
+    },
+    {
+      "name": "Job sim / cozy management",
+      "verdict": "build",
+      "trend": "rising",
+      "pitch": "Well-scoped fantasies (repair shop, shopkeeping, turret operator) sell steadily and play well on Steam Deck.",
+      "odds": "Life Sim +31 spots among 50k+ sellers; management 3.4%, simulation 4.1%",
+      "price": "$15–20",
+      "scope": "1–3 people, 9–18 months",
+      "examples": [
+        {
+          "name": "ReStory",
+          "note": "~500k units"
+        },
+        {
+          "name": "Iron Nest",
+          "note": "~650k units"
+        },
+        {
+          "name": "Schedule I",
+          "appid": 3164500,
+          "note": "solo dev, ~$151M"
+        }
+      ],
+      "winningHook": "A satisfying hands-on core task with clear upgrades",
+      "risks": "Needs polish and feel; weak hooks vanish",
+      "engineFit": "Any; Unreal if the fantasy is visual",
+      "sources": [
+        18,
+        20
+      ]
+    },
+    {
+      "name": "Small-scope co-op survival craft",
+      "verdict": "consider",
+      "trend": "steady",
+      "pitch": "Best hit rate on Steam, with only ~72 releases in 2025. The barrier is scope, not demand.",
+      "odds": "20.8% hit 1,000 reviews (Steam average 2.99%)",
+      "price": "$15–25",
+      "scope": "4–10 people, 18–36 months",
+      "examples": [
+        {
+          "name": "Project Zomboid",
+          "appid": 108600,
+          "note": "121k CCU after Build 42"
+        },
+        {
+          "name": "Rerouted",
+          "note": "upcoming co-op survival"
+        }
+      ],
+      "winningHook": "A narrow setting or twist and co-op from day one, shipped in early access",
+      "risks": "Multiplayer, persistence and content volume are expensive",
+      "engineFit": "Unreal suits 3D worlds and networked play",
+      "sources": [
+        3
+      ]
+    },
+    {
+      "name": "Farming / cozy life sim",
+      "verdict": "consider",
+      "trend": "steady",
+      "pitch": "High hit rate on low supply, with a loyal audience that also buys on Switch.",
+      "odds": "8.3% hit 1,000 reviews",
+      "price": "$15–25",
+      "scope": "2–5 people, 18–30 months",
+      "examples": [
+        {
+          "name": "Stardew Valley",
+          "note": "still ~63k concurrent"
+        },
+        {
+          "name": "Moonlight Peaks",
+          "note": "Deck favourite"
+        }
+      ],
+      "winningHook": "A distinctive setting plus co-op or a strong relationship system",
+      "risks": "Long content tail; compared to Stardew",
+      "engineFit": "Godot or Unity for 2D",
+      "sources": [
+        3,
+        34
+      ]
+    },
+    {
+      "name": "Automation / factory with a twist",
+      "verdict": "consider",
+      "trend": "steady",
+      "pitch": "A healthy niche that rewards systems design over art budget.",
+      "odds": "Sandustry sold >200k at $10–15",
+      "price": "$10–20",
+      "scope": "1–3 people, 12–24 months",
+      "examples": [
+        {
+          "name": "Sandustry",
+          "note": ">200k units"
+        },
+        {
+          "name": "StarRupture"
+        }
+      ],
+      "winningHook": "Physics, 2D, cozy or roguelite spin on the factory loop",
+      "risks": "Small audience if the twist doesn't land",
+      "engineFit": "Godot or Unity",
+      "sources": [
+        18
+      ]
+    },
+    {
+      "name": "Desktop companion / idler",
+      "verdict": "careful",
+      "trend": "cooling",
+      "pitch": "Real demand (Bongo Cat and Task Bar Hero are top-20 by players), but supply is flooding.",
+      "odds": "1,087 idlers launched by late July 2026; 54 in one September week",
+      "price": "Free–$5",
+      "scope": "1–2 people, 1–6 months",
+      "examples": [
+        {
+          "name": "Bongo Cat",
+          "appid": 3419430
+        },
+        {
+          "name": "TBH: Task Bar Hero"
+        },
+        {
+          "name": "Scritchy Scratchy",
+          "note": "~$4M net"
+        }
+      ],
+      "winningHook": "Distinctive art and a novel premise; never generic AI art",
+      "risks": "Clones and AI-art floods; low prices",
+      "engineFit": "Godot or Unity",
+      "sources": [
+        33
+      ]
+    },
+    {
+      "name": "Solo lo-fi horror",
+      "verdict": "careful",
+      "trend": "cooling",
+      "pitch": "Gets Twitch views but converts poorly. Co-op and hybrid horror convert better.",
+      "odds": "Twitch hits topped out around 200 Steam CCU",
+      "price": "$5–10",
+      "scope": "1–2 people, 2–6 months",
+      "examples": [
+        {
+          "name": "Buckshot Roulette",
+          "note": "horror + gambling hybrid"
+        }
+      ],
+      "winningHook": "Co-op, or a twist (gambling, extraction) beyond the scare",
+      "risks": "Streams don't turn into sales",
+      "engineFit": "Unreal or Unity for atmosphere",
+      "sources": [
+        9
+      ]
+    },
+    {
+      "name": "2D platformer / puzzle / point-and-click",
+      "verdict": "avoid",
+      "trend": "cooling",
+      "pitch": "The worst odds on Steam, with thousands of releases a year.",
+      "odds": "0.18% (platformer, point-and-click) and 0.34% (puzzle) hit 1,000 reviews",
+      "price": "$10–20",
+      "scope": "Any",
+      "winningHook": "Only with an exceptional hook, art style or co-op angle",
+      "risks": "Oversupplied; low discovery",
+      "sources": [
+        3
+      ]
+    }
+  ]
+}

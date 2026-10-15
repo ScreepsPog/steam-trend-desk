@@ -1,0 +1,28 @@
+{
+  "name": "steam-trends",
+  "version": "1.0.0",
+  "description": "Steam/PC trend report for indie developers, refreshed daily with SteamDB-referenced research",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "setup": "powershell -NoProfile -ExecutionPolicy Bypass -File launcher/setup.ps1"
+  },
+  "dependencies": {
+    "next": "^16.4.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^5.9.3"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20.9"
+  }
+}

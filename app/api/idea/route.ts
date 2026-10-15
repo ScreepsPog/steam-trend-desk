@@ -1,0 +1,33 @@
+import { after, NextResponse, type NextRequest } from "next/server";
+import { checkClaude } from "@/lib/claude";
+import { cleanInput, createIdea, getIdea, ideaBusy, listIdeas, runIdea } from "@/lib/idea";
+
+export const dynamic = "force-dynamic";
+
+/** GET ?id=… — one check (the page polls this while it runs). Without id — recent checks. */
+export async function GET(req: NextRequest) {
+  const id = req.nextUrl.searchParams.get("id");
+  if (!id) return NextResponse.json({ checks: await listIdeas() });
+  const check = await getIdea(id);
+  return check ? NextResponse.json(check) : NextResponse.json({ error: "Not found" }, { status: 404 });
+}
+
+/** POST — start a check. Same optional passcode as the Update button. */
+export async function POST(req: NextRequest) {
+  const body = (await req.json().catch(() => ({}))) as { passcode?: string; input?: unknown };
+  const passcode = process.env.UPDATE_PASSCODE;
+  if (passcode && body.passcode !== passcode) {
+    return NextResponse.json({ error: "Wrong passcode", needsPasscode: true }, { status: 401 });
+  }
+  const input = cleanInput(body.input);
+  if (!input) return NextResponse.json({ error: "Describe the idea in at least a sentence." }, { status: 400 });
+  if (ideaBusy()) return NextResponse.json({ error: "Another idea is being checked. Try again when it finishes." }, { status: 409 });
+
+  const claude = await checkClaude(true);
+  if (!claude.ok) return NextResponse.json({ error: claude.message }, { status: 503 });
+
+  const check = await createIdea(input);
+  if (!check) return NextResponse.json({ error: "Another idea is being checked. Try again when it finishes." }, { status: 409 });
+  after(() => runIdea(check));
+  return NextResponse.json({ id: check.id }, { status: 202 });
+}
