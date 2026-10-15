@@ -1,6 +1,6 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import { checkClaude } from "@/lib/claude";
-import { cleanInput, createIdea, getIdea, ideaBusy, listIdeas, runIdea } from "@/lib/idea";
+import { cleanInput, cleanName, createIdea, getIdea, ideaBusy, listIdeas, renameIdea, runIdea } from "@/lib/idea";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
 
 /** POST — start a check. Same optional passcode as the Update button. */
 export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => ({}))) as { passcode?: string; input?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { passcode?: string; input?: unknown; name?: unknown };
   const passcode = process.env.UPDATE_PASSCODE;
   if (passcode && body.passcode !== passcode) {
     return NextResponse.json({ error: "Wrong passcode", needsPasscode: true }, { status: 401 });
@@ -26,8 +26,16 @@ export async function POST(req: NextRequest) {
   const claude = await checkClaude(true);
   if (!claude.ok) return NextResponse.json({ error: claude.message }, { status: 503 });
 
-  const check = await createIdea(input);
+  const check = await createIdea(input, cleanName(body.name));
   if (!check) return NextResponse.json({ error: "Another idea is being checked. Try again when it finishes." }, { status: 409 });
   after(() => runIdea(check));
   return NextResponse.json({ id: check.id }, { status: 202 });
+}
+
+/** PATCH { id, name } — name or rename a saved check (an empty name clears it). Costs nothing; no Claude call. */
+export async function PATCH(req: NextRequest) {
+  const body = (await req.json().catch(() => ({}))) as { id?: unknown; name?: unknown };
+  if (typeof body.id !== "string") return NextResponse.json({ error: "Missing id" }, { status: 400 });
+  const check = await renameIdea(body.id, cleanName(body.name));
+  return check ? NextResponse.json({ id: check.id, name: check.name ?? null }) : NextResponse.json({ error: "Not found" }, { status: 404 });
 }

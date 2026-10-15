@@ -1,10 +1,13 @@
 import Link from "next/link";
-import IdeaForm from "@/components/IdeaForm";
+import IdeaForm, { type IdeaPrefill } from "@/components/IdeaForm";
+import IdeaHistory from "@/components/IdeaHistory";
+import IdeaName from "@/components/IdeaName";
 import { checkClaude } from "@/lib/claude";
 import { fmtDate, hostOf, relative } from "@/lib/format";
-import { getIdea, listIdeas, type IdeaCheck } from "@/lib/idea";
+import { getIdea, ideaTitle, listIdeas, type IdeaCheck } from "@/lib/idea";
 import { steamdbApp, steamdbSearch, steamStore } from "@/lib/steam";
 import type { Verdict } from "@/lib/types";
+import "./idea.css";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Check my idea · Steam Trend Desk" };
@@ -46,6 +49,9 @@ function Result({ check }: { check: IdeaCheck }) {
           <b>This check didn&apos;t finish.</b> {check.error}
         </p>
         <p className="idea-pitch">{check.input.pitch}</p>
+        <p className="idea-again">
+          <Link href={`/idea?edit=${check.id}#form`}>Edit and try again →</Link>
+        </p>
       </section>
     );
   }
@@ -53,6 +59,7 @@ function Result({ check }: { check: IdeaCheck }) {
   return (
     <article className="panel idea-result">
       <p className="eyebrow">Idea check · {fmtDate(check.finishedAt ?? check.createdAt)}</p>
+      <IdeaName id={check.id} name={check.name} fallback="Untitled idea" />
       <p className="idea-pitch">&ldquo;{check.input.pitch}&rdquo;</p>
       <div className={`idea-verdict v-${r.verdict}`}>
         <span className="idea-verdict-label">{LABEL[r.verdict]}</span>
@@ -134,16 +141,22 @@ function Result({ check }: { check: IdeaCheck }) {
           </ol>
         </>
       )}
+      <p className="idea-again">
+        <Link href={`/idea?edit=${check.id}#form`}>Edit and check again →</Link>
+        <span className="muted"> Tweaks the pitch, team or price and scores it against the latest report; the old check stays for comparison.</span>
+      </p>
       <p className="fine muted">Scored against the report {check.reportId ? <Link href={`/?run=${check.reportId}`}>from that day</Link> : "of that day"}. Revenue and unit figures are third-party estimates.</p>
     </article>
   );
 }
 
-export default async function IdeaPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
-  const { id } = await searchParams;
+export default async function IdeaPage({ searchParams }: { searchParams: Promise<{ id?: string; edit?: string }> }) {
+  const { id, edit } = await searchParams;
   const [checks, claude] = await Promise.all([listIdeas(), checkClaude()]);
   const running = checks.find((c) => c.state === "running");
   const selected = (id && (await getIdea(id))) || checks.find((c) => c.state !== "running") || null;
+  const source = edit ? await getIdea(edit) : null;
+  const prefill: IdeaPrefill | undefined = source ? { from: source.id, name: source.name ?? "", ...source.input } : undefined;
 
   return (
     <main>
@@ -159,7 +172,8 @@ export default async function IdeaPage({ searchParams }: { searchParams: Promise
       </header>
 
       <IdeaForm
-        key={running?.id ?? "idle"}
+        key={`${running?.id ?? "idle"}:${prefill?.from ?? ""}`}
+        prefill={running ? undefined : prefill}
         runningId={running?.id}
         passcodeRequired={Boolean(process.env.UPDATE_PASSCODE)}
         disabledReason={claude.ok ? undefined : claude.message}
@@ -168,18 +182,17 @@ export default async function IdeaPage({ searchParams }: { searchParams: Promise
       {selected && <Result check={selected} />}
 
       {checks.length > 0 && (
-        <section className="panel">
-          <h2>Past checks</h2>
-          <ul className="idea-history">
-            {checks.map((c) => (
-              <li key={c.id} className={c.id === selected?.id ? "on" : undefined}>
-                {c.result ? <span className={`vpill v-${c.result.verdict}`}>{LABEL[c.result.verdict]}</span> : <span className="vpill">{c.state === "running" ? "Running" : "Failed"}</span>}
-                <Link href={`/idea?id=${c.id}`}>{c.input.pitch.length > 110 ? `${c.input.pitch.slice(0, 107)}…` : c.input.pitch}</Link>
-                <span className="muted">{relative(c.createdAt)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <IdeaHistory
+          selectedId={selected?.id}
+          items={checks.map((c) => ({
+            id: c.id,
+            title: ideaTitle(c),
+            named: Boolean(c.name),
+            verdict: c.result?.verdict,
+            state: c.state,
+            when: relative(c.createdAt),
+          }))}
+        />
       )}
     </main>
   );

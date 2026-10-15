@@ -13,24 +13,38 @@ const FIELDS = [
   { key: "price", label: "Planned price", placeholder: "e.g. $9.99", max: 50 },
 ] as const;
 
-type Input = Record<"pitch" | (typeof FIELDS)[number]["key"], string>;
-const EMPTY: Input = { pitch: "", genre: "", engine: "", team: "", timeline: "", price: "" };
+type Input = Record<"name" | "pitch" | (typeof FIELDS)[number]["key"], string>;
+const EMPTY: Input = { name: "", pitch: "", genre: "", engine: "", team: "", timeline: "", price: "" };
+
+/** A past check's fields, to edit and check again. */
+export type IdeaPrefill = Partial<Input> & { from: string };
 const DRAFT_KEY = "std:idea-draft";
 
-export default function IdeaForm({ runningId, passcodeRequired, disabledReason }: { runningId?: string; passcodeRequired: boolean; disabledReason?: string }) {
+export default function IdeaForm({
+  runningId,
+  passcodeRequired,
+  disabledReason,
+  prefill,
+}: {
+  runningId?: string;
+  passcodeRequired: boolean;
+  disabledReason?: string;
+  prefill?: IdeaPrefill;
+}) {
   const router = useRouter();
-  const [input, setInput] = useState<Input>(EMPTY);
+  const [input, setInput] = useState<Input>(() => (prefill ? { ...EMPTY, ...withoutFrom(prefill) } : EMPTY));
   const [pending, setPending] = useState<string | undefined>(runningId);
   const [error, setError] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
 
-  // Keep an unsent draft across reloads.
+  // Keep an unsent draft across reloads (an "edit and check again" link wins over the draft).
   useEffect(() => {
+    if (prefill) return;
     try {
       const saved = localStorage.getItem(DRAFT_KEY);
       if (saved) setInput({ ...EMPTY, ...JSON.parse(saved) });
     } catch {}
-  }, []);
+  }, [prefill]);
   const update = (k: keyof Input, v: string) => {
     const next = { ...input, [k]: v };
     setInput(next);
@@ -69,7 +83,7 @@ export default function IdeaForm({ runningId, passcodeRequired, disabledReason }
     const res = await fetch("/api/idea", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ input, passcode }),
+      body: JSON.stringify({ input: { ...input, name: undefined }, name: input.name, passcode }),
     });
     const json = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
     if (!res.ok || !json.id) {
@@ -85,12 +99,28 @@ export default function IdeaForm({ runningId, passcodeRequired, disabledReason }
 
   const busy = Boolean(pending);
   return (
-    <form className="panel idea-form" onSubmit={submit}>
-      <h2>Check my idea</h2>
+    <form className="panel idea-form" id="form" onSubmit={submit}>
+      <h2>{prefill ? "Edit and check again" : "Check my idea"}</h2>
       <p className="muted small">
         Describe a game you&apos;re considering. It&apos;s scored against the latest report&apos;s category board and Steam data, with
         comparable games, a realistic price and the main risks. Runs on your Claude subscription and takes about 2–5 minutes.
       </p>
+      {prefill && (
+        <p className="banner small-banner">
+          Prefilled from an earlier check. Change anything you like; the new check is saved separately, so you can compare the two.{" "}
+          <a href="/idea">Start blank instead</a>
+        </p>
+      )}
+      <label className="field">
+        <span>Name (optional)</span>
+        <input
+          value={input.name}
+          onChange={(e) => update("name", e.target.value)}
+          maxLength={80}
+          placeholder="e.g. Haunted repair shop"
+          disabled={busy}
+        />
+      </label>
       <label className="field wide">
         <span>The idea</span>
         <textarea
@@ -128,4 +158,9 @@ export default function IdeaForm({ runningId, passcodeRequired, disabledReason }
       </div>
     </form>
   );
+}
+
+function withoutFrom(p: IdeaPrefill): Partial<Input> {
+  const { from: _from, ...rest } = p;
+  return rest;
 }

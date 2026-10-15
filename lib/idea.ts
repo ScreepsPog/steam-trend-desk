@@ -47,6 +47,8 @@ export interface IdeaResult {
 export interface IdeaCheck {
   id: string;
   createdAt: string;
+  /** Optional short name the owner gives the idea (e.g. "Haunted repair shop"). */
+  name?: string;
   input: IdeaInput;
   state: "running" | "done" | "failed";
   finishedAt?: string;
@@ -67,6 +69,21 @@ export function cleanInput(raw: unknown): IdeaInput | null {
     if (v) out[k] = v;
   }
   return out.pitch && out.pitch.length >= 10 ? (out as unknown as IdeaInput) : null;
+}
+
+const NAME_MAX = 80;
+
+/** Trims, collapses whitespace and caps a check's name. Empty → undefined. */
+export function cleanName(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const v = raw.replace(/\s+/g, " ").trim().slice(0, NAME_MAX);
+  return v || undefined;
+}
+
+/** What to show for a check: its name, or the start of the pitch. */
+export function ideaTitle(c: Pick<IdeaCheck, "name" | "input">, max = 110) {
+  if (c.name) return c.name;
+  return c.input.pitch.length > max ? `${c.input.pitch.slice(0, max - 3)}…` : c.input.pitch;
 }
 
 const fileOf = (id: string) => path.join(DIR, `${id}.json`);
@@ -93,7 +110,7 @@ export async function getIdea(id: string): Promise<IdeaCheck | null> {
   }
 }
 
-export async function listIdeas(limit = 30): Promise<IdeaCheck[]> {
+export async function listIdeas(limit = 100): Promise<IdeaCheck[]> {
   let files: string[] = [];
   try {
     files = (await fs.readdir(DIR)).filter((f) => f.endsWith("_idea.json")).sort().reverse().slice(0, limit);
@@ -102,17 +119,33 @@ export async function listIdeas(limit = 30): Promise<IdeaCheck[]> {
   return all.filter((c): c is IdeaCheck => c !== null);
 }
 
+/** Names (or un-names) a saved check. Returns the updated check, or null if it doesn't exist. */
+export async function renameIdea(id: string, name: string | undefined): Promise<IdeaCheck | null> {
+  if (!validId(id)) return null;
+  let raw: IdeaCheck;
+  try {
+    raw = JSON.parse(await fs.readFile(fileOf(id), "utf8")) as IdeaCheck;
+  } catch {
+    return null;
+  }
+  const next: IdeaCheck = { ...raw, name };
+  if (!name) delete next.name;
+  await save(next);
+  return withStale(next);
+}
+
 // One idea check at a time; claimed synchronously so two clicks can't both start one.
 let busy = false;
 export const ideaBusy = () => busy;
 
 /** Creates the check and returns it at once; call runIdea(check) afterwards (in `after()`). */
-export async function createIdea(input: IdeaInput): Promise<IdeaCheck | null> {
+export async function createIdea(input: IdeaInput, name?: string): Promise<IdeaCheck | null> {
   if (busy) return null;
   busy = true;
   try {
     const now = new Date();
     const check: IdeaCheck = { id: `${now.toISOString().replace(/[:.]/g, "-")}_idea`, createdAt: now.toISOString(), input, state: "running" };
+    if (name) check.name = name;
     await save(check);
     return check;
   } catch (err) {
@@ -225,6 +258,17 @@ function normalize(raw: unknown): IdeaResult {
   return scrubReport(r as never) as IdeaResult;
 }
 
+/** The check as saved now, so a name given while it ran isn't overwritten. */
+async function latest(check: IdeaCheck): Promise<IdeaCheck> {
+  try {
+    const saved = JSON.parse(await fs.readFile(fileOf(check.id), "utf8")) as IdeaCheck;
+    const { name: _old, ...rest } = check;
+    return saved.name ? { ...rest, name: saved.name } : rest;
+  } catch {
+    return check;
+  }
+}
+
 /** Runs a check created by createIdea. Never throws; always frees the slot. */
 export async function runIdea(check: IdeaCheck) {
   try {
@@ -232,12 +276,12 @@ export async function runIdea(check: IdeaCheck) {
     const { data } = await runClaudeResearch({ system: SYSTEM, prompt: prompt(check.input, report), schema: SCHEMA, model: MODEL, timeoutMs: TIMEOUT_MS });
     const result = normalize(data);
     if (!result.headline) throw new Error("The check came back incomplete");
-    await save({ ...check, state: "done", finishedAt: new Date().toISOString(), result, reportId: report.id });
+    await save({ ...(await latest(check)), state: "done", finishedAt: new Date().toISOString(), result, reportId: report.id });
     notify("Idea check ready", result.headline, `/idea?id=${check.id}`);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error("[idea] check failed:", message);
-    await save({ ...check, state: "failed", finishedAt: new Date().toISOString(), error: message }).catch(() => {});
+    await save({ ...(await latest(check)), state: "failed", finishedAt: new Date().toISOString(), error: message }).catch(() => {});
     notify("Idea check didn't finish", message.slice(0, 160), `/idea?id=${check.id}`);
   } finally {
     busy = false;
