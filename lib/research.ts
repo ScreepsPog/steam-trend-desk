@@ -78,7 +78,7 @@ function previousContext(prev: Report) {
 function prevCategories(prev: Report) {
   const cats = prev.categories ?? [];
   if (!cats.length) return "";
-  return `\nPrevious category board (name: verdict, trend):\n${cats.map((c) => `- ${c.name}: ${c.verdict}${c.trend ? `, ${c.trend}` : ""}`).join("\n")}\nWhen a category is still on the board, reuse its exact name so the app can track verdict changes; change the verdict only when the evidence changed.`;
+  return `\nPrevious category board (name: verdict, trend; what was said would change it):\n${cats.map((c) => `- ${c.name}: ${c.verdict}${c.trend ? `, ${c.trend}` : ""}${c.confidence ? `, ${c.confidence} confidence` : ""}${c.flipIf ? `; would change if: ${c.flipIf}` : ""}`).join("\n")}\nWhen a category is still on the board, reuse its exact name so the app can track verdict changes; change the verdict only when the evidence changed. Check each "would change if" condition: if it happened, move the verdict and say so in whatChanged; if not, keep or update the condition.`;
 }
 
 function researchPrompt(charts: LiveCharts, market: SteamMarket, prev: Report, measured: string) {
@@ -95,7 +95,7 @@ ${STEAMDB_PAGES.join("\n")}
 ${previousContext(prev)}
 ${measured ? `\n${measured}\n` : ""}
 Focus on indie developers. Cover, with numbers and source URLs:
-1. Game categories for indies (the most important part). For 8–12 genres/subgenres/microgenres, find: success rate or demand signal (hit rates, revenue by tag, CCU), supply (how many releases), recent INDIE hits with price and estimated units, typical price band, realistic team size and build time, the hook that separates winners, risks, engine fit, whether momentum is rising, steady or cooling, and 1–3 exact Steam tags that define it. Include at least two categories to avoid.
+1. Game categories for indies (the most important part). For 8–12 genres/subgenres/microgenres, find: success rate or demand signal (hit rates, revenue by tag, CCU), supply (how many releases), recent INDIE hits with price and estimated units, typical price band, realistic team size and build time, the hook that separates winners, risks, engine fit, whether momentum is rising, steady or cooling, how confident the verdict is, what concrete change would flip it, and 1–3 exact Steam tags that define it. Include at least two categories to avoid.
 2. Recent indie and small-team breakouts (last ~60 days): price, units/revenue estimates, peak CCU from SteamDB, team size if known.
 3. Most wishlisted / followed upcoming indie games on SteamDB and what they have in common.
 4. Indie success playbook: wishlists and conversion, Next Fest/demos, pricing, reviews, launch timing, streamer virality, co-op, early access.
@@ -140,6 +140,11 @@ const REPORT_SCHEMA = {
           risks: { type: "string" },
           engineFit: { type: "string" },
           trend: { type: "string", enum: ["rising", "steady", "cooling"] },
+          confidence: { type: "string", enum: ["high", "medium", "low"], description: "How well the evidence supports the verdict: high = several independent numbers agree; low = thin or conflicting evidence." },
+          flipIf: {
+            type: "string",
+            description: "One line: the concrete, checkable change that would move this verdict up or down (e.g. 'Drops to Careful if three or more funded co-op survival games launch before March').",
+          },
           steamTags: {
             type: "array",
             items: { type: "string" },
@@ -247,6 +252,8 @@ function normalize(d: Draft): Draft {
       ...c,
       verdict: (["build", "consider", "careful", "avoid"] as const).includes(c.verdict) ? c.verdict : "consider",
       examples: (c.examples ?? []).map((e) => ({ ...e, appid: Number.isInteger(e.appid) && e.appid! > 0 ? e.appid : undefined })),
+      confidence: (["high", "medium", "low"] as const).includes(c.confidence!) ? c.confidence : undefined,
+      flipIf: typeof c.flipIf === "string" && c.flipIf.trim() ? c.flipIf.trim().slice(0, 300) : undefined,
       steamTags: [...new Set((c.steamTags ?? []).filter((t) => typeof t === "string").map((t) => t.trim()).filter((t) => t && t.length <= 40))].slice(0, 3),
       sources: valid(c.sources),
     })),

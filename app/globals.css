@@ -648,3 +648,11 @@ a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible
 .cm-flag.thin { font-weight: 500; color: var(--muted); }
 .sig-cooler, .sig-hotter { border-color: color-mix(in srgb, var(--accent-2) 55%, var(--line)); }
 .cm-app { color: var(--sdb); }
+
+/* Confidence and "would change if" on category cards */
+.cat-badges { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.conf { font: 500 11px var(--mono); color: var(--muted); }
+.conf::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; border: 1px solid currentColor; vertical-align: 0; }
+.conf.c-high::before { background: currentColor; }
+.conf.c-medium::before { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+.cat-flip { padding: 6px 9px; border-left: 2px solid var(--accent-2); background: color-mix(in srgb, var(--accent-2) 7%, transparent); border-radius: 0 6px 6px 0; }

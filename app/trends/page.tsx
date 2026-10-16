@@ -69,6 +69,15 @@ function EventLine({ e, range }: { e: TrendEvent; range: TrendRange }) {
   );
 }
 
+/** What the report before a move said would change the verdict: was the move the one it predicted? */
+function Expected({ text }: { text: string }) {
+  return (
+    <p className="ev-expected">
+      <span>Flagged beforehand:</span> {text}
+    </p>
+  );
+}
+
 function Detail({ c, days, range, events }: { c: CategoryHistory; days: string[]; range: TrendRange; events: TrendEvent[] }) {
   const now = c.cells[c.cells.length - 1];
   const onDays = VERDICTS.reduce((s, v) => s + c.daysAt[v], 0);
@@ -155,6 +164,18 @@ function Detail({ c, days, range, events }: { c: CategoryHistory; days: string[]
                     <dd>{lc.engineFit}</dd>
                   </>
                 )}
+                {lc.flipIf && (
+                  <>
+                    <dt>Would change if</dt>
+                    <dd>{lc.flipIf}</dd>
+                  </>
+                )}
+                {lc.confidence && (
+                  <>
+                    <dt>Confidence</dt>
+                    <dd className="cap">{lc.confidence}</dd>
+                  </>
+                )}
               </dl>
               {lc.examples && lc.examples.length > 0 && (
                 <p className="tr-ex">
@@ -193,6 +214,7 @@ function Detail({ c, days, range, events }: { c: CategoryHistory; days: string[]
                 <li key={i}>
                   <span className="ev-day num">{shortDay(e.day)}</span>
                   <EventLine e={e} range={range} />
+                  {e.expected && <Expected text={e.expected} />}
                 </li>
               ))}
             </ul>
@@ -381,6 +403,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
                     <li key={i}>
                       <span className="ev-day num">{shortDay(e.day)}</span>
                       <EventLine e={e} range={range} />
+                      {e.expected && <Expected text={e.expected} />}
                     </li>
                   ))}
                 </ul>

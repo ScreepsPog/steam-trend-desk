@@ -68,6 +68,10 @@ export interface Category {
   engineFit?: string;
   /** Momentum versus the previous report or the past few months. */
   trend?: "rising" | "steady" | "cooling";
+  /** How sure the analyst is of the verdict. */
+  confidence?: "high" | "medium" | "low";
+  /** One line: the concrete, checkable change that would move the verdict (up or down). */
+  flipIf?: string;
   /** 1–3 exact Steam store tag names that define the category; the app measures them in saved Steam snapshots (lib/measured.ts). */
   steamTags?: string[];
   sources?: number[];

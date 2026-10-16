@@ -47,6 +47,8 @@ export interface TrendEvent {
   to?: Verdict;
   /** For moves: "up" = a better bet than the day before. */
   dir?: "up" | "down";
+  /** For moves: what the last report before the move said would change the verdict. */
+  expected?: string;
 }
 
 export interface CategoryHistory {
@@ -65,6 +67,8 @@ export interface CategoryHistory {
   /** Distinct price bands and scopes over time, with the first day each appeared. */
   prices: { value: string; since: string }[];
   scopes: { value: string; since: string }[];
+  /** The "would change if" line on each day (null when the category wasn't on the board or had none). */
+  flipIfs: (string | null)[];
 }
 
 export interface TrendHistory extends Trends {
@@ -167,14 +171,18 @@ export async function getTrendHistory(range: TrendRange): Promise<TrendHistory> 
       latestDay: lastIdx >= 0 ? days[lastIdx] : undefined,
       prices: distinctOverTime(days, found.map((c) => c?.price)),
       scopes: distinctOverTime(days, found.map((c) => c?.scope)),
+      flipIfs: found.map((c) => c?.flipIf ?? null),
     };
   });
 
   const events: TrendEvent[] = [];
   for (const c of categories) {
     let prev: Verdict | null = null;
+    let prevFlip: string | null = null;
     c.cells.forEach((v, i) => {
-      if (v && prev && v !== prev) events.push({ day: days[i], name: c.name, kind: "move", from: prev, to: v, dir: RANK[v] < RANK[prev] ? "up" : "down" });
+      if (v && prev && v !== prev)
+        events.push({ day: days[i], name: c.name, kind: "move", from: prev, to: v, dir: RANK[v] < RANK[prev] ? "up" : "down", expected: prevFlip ?? undefined });
+      if (v) prevFlip = c.flipIfs[i];
       // Appearing after the first day of the range counts as added; on day one it was simply already there.
       if (v && !prev && i > 0) events.push({ day: days[i], name: c.name, kind: "added", to: v });
       if (!v && prev) events.push({ day: days[i], name: c.name, kind: "dropped", from: prev });

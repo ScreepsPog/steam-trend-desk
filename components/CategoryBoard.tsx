@@ -14,6 +14,7 @@ const VERDICTS: { id: Verdict; label: string; blurb: string }[] = [
   { id: "avoid", label: "Avoid", blurb: "Poor odds without a standout hook" },
 ];
 const TREND = { rising: "▲ Rising", steady: "■ Steady", cooling: "▼ Cooling" } as const;
+const CONF = { high: "High confidence", medium: "Medium confidence", low: "Low confidence" } as const;
 const KEY = "std:verdict-filter";
 
 const sdbLink = (name: string, appid?: number) =>
@@ -87,7 +88,14 @@ export default function CategoryBoard({
           <article key={c.name} className={`cat v-${c.verdict}${open.has(c.name) ? " open" : ""}`}>
             <CatArt examples={c.examples ?? []} art={art} />
             <header>
-              <span className={`vbadge v-${c.verdict}`}>{VERDICTS.find((v) => v.id === c.verdict)?.label}</span>
+              <span className="cat-badges">
+                <span className={`vbadge v-${c.verdict}`}>{VERDICTS.find((v) => v.id === c.verdict)?.label}</span>
+                {c.confidence && (
+                  <span className={`conf c-${c.confidence}`} title="How well the evidence supports this verdict">
+                    {CONF[c.confidence]}
+                  </span>
+                )}
+              </span>
               {c.trend && <span className={`trend t-${c.trend}`}>{TREND[c.trend]}</span>}
             </header>
             <h3>{c.name}</h3>
@@ -121,9 +129,9 @@ export default function CategoryBoard({
 
             {measured[c.name] && <MeasuredStrip m={measured[c.name]!} />}
 
-            {Boolean(c.winningHook || c.risks || c.engineFit || c.examples?.length || measured[c.name]?.fastest.length) && (
+            {Boolean(c.winningHook || c.risks || c.engineFit || c.flipIf || c.examples?.length || measured[c.name]?.fastest.length) && (
               <button type="button" className="cat-toggle" aria-expanded={open.has(c.name)} onClick={() => toggleOpen(c.name)}>
-                {open.has(c.name) ? "Less ▴" : "Hook, risks and examples ▾"}
+                {open.has(c.name) ? "Less ▴" : c.flipIf ? "Hook, risks and what would change it ▾" : "Hook, risks and examples ▾"}
               </button>
             )}
             <div className="cat-more">
@@ -140,6 +148,11 @@ export default function CategoryBoard({
               {c.engineFit && (
                 <p className="cat-line">
                   <b>Engine fit</b> {c.engineFit}
+                </p>
+              )}
+              {c.flipIf && (
+                <p className="cat-line cat-flip">
+                  <b>Would change if</b> {c.flipIf}
                 </p>
               )}
 
