@@ -21,6 +21,15 @@ type Art = Record<number, { capsule?: string; header?: string }>;
 
 export default function CategoryBoard({ categories, sources, art = {} }: { categories: Category[]; sources: Source[]; art?: Art }) {
   const [filter, setFilter] = useState<Verdict | "all">("all");
+  // On a phone each card's details fold away; this tracks the ones opened.
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const toggleOpen = (name: string) =>
+    setOpen((o) => {
+      const n = new Set(o);
+      if (n.has(name)) n.delete(name);
+      else n.add(name);
+      return n;
+    });
 
   useEffect(() => {
     try {
@@ -62,7 +71,7 @@ export default function CategoryBoard({ categories, sources, art = {} }: { categ
 
       <div className="cats">
         {shown.map((c) => (
-          <article key={c.name} className={`cat v-${c.verdict}`}>
+          <article key={c.name} className={`cat v-${c.verdict}${open.has(c.name) ? " open" : ""}`}>
             <CatArt examples={c.examples ?? []} art={art} />
             <header>
               <span className={`vbadge v-${c.verdict}`}>{VERDICTS.find((v) => v.id === c.verdict)?.label}</span>
@@ -97,34 +106,41 @@ export default function CategoryBoard({ categories, sources, art = {} }: { categ
               )}
             </dl>
 
-            {c.winningHook && (
-              <p className="cat-line">
-                <b>Winning hook</b> {c.winningHook}
-              </p>
+            {Boolean(c.winningHook || c.risks || c.engineFit || c.examples?.length) && (
+              <button type="button" className="cat-toggle" aria-expanded={open.has(c.name)} onClick={() => toggleOpen(c.name)}>
+                {open.has(c.name) ? "Less ▴" : "Hook, risks and examples ▾"}
+              </button>
             )}
-            {c.risks && (
-              <p className="cat-line">
-                <b>Risks</b> {c.risks}
-              </p>
-            )}
-            {c.engineFit && (
-              <p className="cat-line">
-                <b>Engine fit</b> {c.engineFit}
-              </p>
-            )}
+            <div className="cat-more">
+              {c.winningHook && (
+                <p className="cat-line">
+                  <b>Winning hook</b> {c.winningHook}
+                </p>
+              )}
+              {c.risks && (
+                <p className="cat-line">
+                  <b>Risks</b> {c.risks}
+                </p>
+              )}
+              {c.engineFit && (
+                <p className="cat-line">
+                  <b>Engine fit</b> {c.engineFit}
+                </p>
+              )}
 
-            {c.examples && c.examples.length > 0 && (
-              <ul className="cat-ex">
-                {c.examples.map((e) => (
-                  <li key={e.name}>
-                    <a href={sdbLink(e.name, e.appid)} target="_blank" rel="noreferrer" title="Open on SteamDB">
-                      {e.name}
-                    </a>
-                    {e.note && <span> · {e.note}</span>}
-                  </li>
-                ))}
-              </ul>
-            )}
+              {c.examples && c.examples.length > 0 && (
+                <ul className="cat-ex">
+                  {c.examples.map((e) => (
+                    <li key={e.name}>
+                      <a href={sdbLink(e.name, e.appid)} target="_blank" rel="noreferrer" title="Open on SteamDB">
+                        {e.name}
+                      </a>
+                      {e.note && <span> · {e.note}</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </article>
         ))}
       </div>

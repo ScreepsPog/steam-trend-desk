@@ -43,7 +43,7 @@ A local Next.js 16 / React 19 app that tells an indie developer which kinds of P
 - Prefer SteamDB (steamdb.info) links for anything that is Steam data. Don't scrape SteamDB from the app; it asks people not to. Live numbers come from Valve's API.
 - Reports never mention blocked pages or HTTP errors (owner's rule). The system prompt says so, and `lib/scrub.ts` drops any such sentence when a report is saved and when one is loaded.
 - Findings are tagged `data` (measured/estimated) or `opinion` (analyst view); keep that distinction.
-- Styling lives in `app/globals.css` with CSS variables for dark/light themes. No CSS framework.
+- Styling lives in `app/globals.css` with CSS variables for dark/light themes. No CSS framework. Dark is the default; light applies under `prefers-color-scheme: light` unless `<html data-theme="dark">`, or always with `data-theme="light"` — keep the two light blocks identical. `components/ThemeSwitch.tsx` (footer, from `app/layout.tsx`) sets `data-theme` and saves it as `std:theme` in localStorage; an inline script in the layout applies it before paint. Verdict colors come from `--vc` (`.v-build` …); verdict-colored text uses `color-mix(in srgb, var(--vc) var(--ink-mix), var(--text))` so it stays readable in light mode. Check new layouts at 360–390 px wide: grids that collapse to one column need `minmax(0, 1fr)`.
 - Windows PowerShell 5.1 compatibility for `launcher/*.ps1` (no `??`, no ternaries); write `.env.local` without a BOM.
 
 ## Secrets
