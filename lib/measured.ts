@@ -1,4 +1,5 @@
 import "server-only";
+import { MIN_APPS } from "./measured-shared";
 import { getReport, listAllReports } from "./storage";
 import type { Category, MarketApp, Report, Verdict } from "./types";
 
@@ -12,9 +13,8 @@ import type { Category, MarketApp, Report, Verdict } from "./types";
  * skewed toward games that are doing well; it compares tags within that pool.
  */
 
+export { MIN_APPS };
 export const WINDOW_DAYS = 90;
-/** Fewer apps than this and a tag's numbers are shown as a thin sample, with no agreement call. */
-export const MIN_APPS = 5;
 /** Days since release are floored at this, so a launch-week spike doesn't dominate. */
 const MIN_AGE_DAYS = 7;
 /** Tags that every app in the pool carries, or that say nothing about the kind of game. */
@@ -97,29 +97,49 @@ interface Sighting {
   app: MarketApp;
 }
 
-async function loadSnapshots(asOf: number) {
+interface Paced {
+  app: MarketApp;
+  pace: number;
+}
+
+/** Everything measured from the snapshots in the window; shared by the board strips and idea checks. */
+interface Pool {
+  snapshots: number;
+  days: string[];
+  paced: Paced[];
+  poolPace: number;
+  sellers: MarketApp[];
+  /** Upcoming wishlisted indie games still unreleased at their latest sighting in the last 14 days, by best rank seen. */
+  upcoming: MarketApp[];
+  /** Tag vocabulary by normalized key: tags seen in the snapshots win over the built-in list. */
+  vocab: Map<string, string>;
+}
+
+async function loadPool(asOf: number): Promise<Pool> {
   const from = asOf - WINDOW_DAYS * DAY;
   const ids = (await listAllReports()).filter((s) => {
     const t = new Date(s.generatedAt).getTime();
     return t <= asOf && t >= from;
   });
   const reports = (await Promise.all(ids.map((s) => getReport(s.id)))).filter((r): r is Report => Boolean(r?.marketSnapshot));
-  return reports.map((r) => ({ at: new Date(r.marketSnapshot!.fetchedAt || r.generatedAt).getTime(), snap: r.marketSnapshot! }));
-}
+  const snaps = reports.map((r) => ({ at: new Date(r.marketSnapshot!.fetchedAt || r.generatedAt).getTime(), snap: r.marketSnapshot! }));
 
-/** Measures each category on the board against the snapshots up to `asOf` (the report being viewed). */
-export async function getMeasured(categories: Category[], asOfIso: string): Promise<Measured> {
-  const snaps = await loadSnapshots(new Date(asOfIso).getTime());
-
-  // Latest sighting of every new indie release, and the set of weekly top sellers.
+  // Latest sighting of every new indie release and upcoming game, and the set of weekly top sellers.
   const latest = new Map<number, Sighting>();
   const sellers = new Map<number, MarketApp>();
+  const upcoming = new Map<number, Sighting & { rank: number }>();
   for (const { at, snap } of snaps) {
     for (const app of snap.newIndie ?? []) {
       const prev = latest.get(app.appid);
       if (!prev || at > prev.at) latest.set(app.appid, { at, app });
     }
     for (const app of snap.topSellers ?? []) sellers.set(app.appid, app);
+    if (at >= asOf - 14 * DAY) {
+      (snap.upcomingIndie ?? []).forEach((app, rank) => {
+        const prev = upcoming.get(app.appid);
+        if (!prev || at > prev.at) upcoming.set(app.appid, { at, app, rank: Math.min(rank, prev?.rank ?? rank) });
+      });
+    }
   }
 
   const paced = [...latest.values()]
@@ -128,68 +148,183 @@ export async function getMeasured(categories: Category[], asOfIso: string): Prom
       const age = Math.max(MIN_AGE_DAYS, (at - new Date(app.released!).getTime()) / DAY);
       return { app, pace: (app.reviews ?? 0) / age };
     });
-  const poolPace = median(paced.map((p) => p.pace));
 
-  // Tag vocabulary by normalized key: tags seen in the snapshots win over the built-in list.
   const vocab = new Map<string, string>(COMMON_TAGS.map((t) => [key(t), t]));
-  for (const { app } of paced) for (const t of app.tags) if (!SKIP_TAGS.has(t.toLowerCase())) vocab.set(key(t), t);
-  for (const app of sellers.values()) for (const t of app.tags) if (!SKIP_TAGS.has(t.toLowerCase())) vocab.set(key(t), t);
-
-  const tagsFor = (c: Category): { tags: string[]; tagSource: "report" | "name" } => {
-    // The researcher's tags are used even when unseen in the pool (spelled as in the snapshots when they are).
-    const named = (c.steamTags ?? []).filter((t) => !SKIP_TAGS.has(t.toLowerCase())).map((t) => vocab.get(key(t)) ?? t);
-    if (named.length) return { tags: [...new Set(named)], tagSource: "report" };
-    const plain = ` ${key(c.name)} `;
-    const aliased = ALIASES.reduce((n, [re, to]) => n.replace(re, to), plain);
-    const found = [...vocab.entries()].filter(([k]) => k && (plain.includes(` ${k} `) || aliased.includes(` ${k} `))).map(([, t]) => t);
-    // Prefer the most specific tags: drop one that is a word inside another found tag ("Horror" inside "Psychological Horror").
-    const specific = found.filter((t) => !found.some((o) => o !== t && ` ${key(o)} `.includes(` ${key(t)} `)));
-    return { tags: specific.slice(0, 3), tagSource: "name" };
+  const learn = (apps: MarketApp[]) => {
+    for (const app of apps) for (const t of app.tags) if (!SKIP_TAGS.has(t.toLowerCase())) vocab.set(key(t), t);
   };
+  learn(paced.map((p) => p.app));
+  learn([...sellers.values()]);
 
+  return {
+    snapshots: snaps.length,
+    days: snaps.map((s) => new Date(s.at).toISOString().slice(0, 10)).sort(),
+    paced,
+    poolPace: median(paced.map((p) => p.pace)),
+    sellers: [...sellers.values()],
+    upcoming: [...upcoming.values()].filter((u) => u.app.comingSoon && !latest.has(u.app.appid)).sort((a, b) => a.rank - b.rank).map((u) => u.app),
+    vocab,
+  };
+}
+
+/** Steam tags named in free text (a category name, a genre field, a pitch), most specific first. */
+function matchTags(text: string, vocab: Map<string, string>, max = 3): string[] {
+  const plain = ` ${key(text)} `;
+  const aliased = ALIASES.reduce((n, [re, to]) => n.replace(re, to), plain);
+  const found = [...vocab.entries()].filter(([k]) => k && (plain.includes(` ${k} `) || aliased.includes(` ${k} `))).map(([, t]) => t);
+  // Prefer the most specific tags: drop one that is a word inside another found tag ("Horror" inside "Psychological Horror").
+  const specific = found.filter((t) => !found.some((o) => o !== t && ` ${key(o)} `.includes(` ${key(t)} `)));
+  return specific.sort((a, b) => key(b).length - key(a).length).slice(0, max);
+}
+
+/** Tags given by the researcher, spelled as in the snapshots when they appear there. */
+const namedTags = (tags: string[] | undefined, vocab: Map<string, string>) => [
+  ...new Set((tags ?? []).filter((t) => !SKIP_TAGS.has(t.toLowerCase())).map((t) => vocab.get(key(t)) ?? t)),
+];
+
+const hasAny = (tags: string[]) => {
+  const wanted = new Set(tags.map(key));
+  return (app: MarketApp) => app.tags.some((t) => wanted.has(key(t)));
+};
+
+/** Review pace of the releases carrying any of `tags`, against the pool. */
+function measureTags(pool: Pool, tags: string[], tagSource: TagMeasure["tagSource"]): TagMeasure {
+  const has = hasAny(tags);
+  const group = pool.paced.filter((p) => has(p.app));
+  const medianPace = median(group.map((g) => g.pace));
+  const positives = group.map((g) => g.app.positivePct).filter((x): x is number => typeof x === "number");
+  const prices = group.map((g) => priceOf(g.app.price)).filter((x): x is number => x !== undefined && x > 0);
+  return {
+    tags,
+    tagSource,
+    n: group.length,
+    medianPace,
+    ratio: pool.poolPace > 0 && group.length ? medianPace / pool.poolPace : 0,
+    medianPositive: positives.length ? Math.round(median(positives)) : undefined,
+    medianPrice: prices.length ? median(prices) : undefined,
+    topSellers: pool.sellers.filter(has).length,
+    fastest: [...group]
+      .sort((a, b) => b.pace - a.pace)
+      .slice(0, 3)
+      .map((g) => ({ appid: g.app.appid, name: g.app.name, pace: g.pace, reviews: g.app.reviews ?? 0 })),
+  };
+}
+
+/** The verdict call for a measure: needs MIN_APPS releases, or none at all in a decent pool (absent from Steam's popular new list). */
+export function signalFor(m: Pick<TagMeasure, "n" | "ratio">, verdict: Verdict, poolApps: number): TagMeasure["signal"] {
+  if (m.n >= MIN_APPS) return signalOf(verdict, m.ratio);
+  if (m.n === 0 && poolApps >= 4 * MIN_APPS) return signalOf(verdict, 0);
+  return undefined;
+}
+
+/** Measures each category on the board against the snapshots up to `asOf` (the report being viewed). */
+export async function getMeasured(categories: Category[], asOfIso: string): Promise<Measured> {
+  const pool = await loadPool(new Date(asOfIso).getTime());
   const byCategory: Record<string, TagMeasure | null> = {};
   for (const c of categories) {
-    const { tags, tagSource } = tagsFor(c);
+    const named = namedTags(c.steamTags, pool.vocab);
+    const tags = named.length ? named : matchTags(c.name, pool.vocab);
     // No strips until there is a pool to compare with (e.g. a fresh install with only the seed report).
-    if (!tags.length || paced.length < MIN_APPS) {
+    if (!tags.length || pool.paced.length < MIN_APPS) {
       byCategory[c.name] = null;
       continue;
     }
-    const wanted = new Set(tags.map(key));
-    const has = (app: MarketApp) => app.tags.some((t) => wanted.has(key(t)));
-    const group = paced.filter((p) => has(p.app));
-    const medianPace = median(group.map((g) => g.pace));
-    const positives = group.map((g) => g.app.positivePct).filter((x): x is number => typeof x === "number");
-    const prices = group.map((g) => priceOf(g.app.price)).filter((x): x is number => x !== undefined && x > 0);
-    const ratio = poolPace > 0 && group.length ? medianPace / poolPace : 0;
-    byCategory[c.name] = {
-      tags,
-      tagSource,
-      n: group.length,
-      medianPace,
-      ratio,
-      medianPositive: positives.length ? Math.round(median(positives)) : undefined,
-      medianPrice: prices.length ? median(prices) : undefined,
-      topSellers: [...sellers.values()].filter(has).length,
-      fastest: [...group]
-        .sort((a, b) => b.pace - a.pace)
-        .slice(0, 3)
-        .map((g) => ({ appid: g.app.appid, name: g.app.name, pace: g.pace, reviews: g.app.reviews ?? 0 })),
-      // None at all in a decent pool is a reading too: absent from Steam's popular new indie list.
-      signal: group.length >= MIN_APPS ? signalOf(c.verdict, ratio) : group.length === 0 && paced.length >= 4 * MIN_APPS ? signalOf(c.verdict, 0) : undefined,
-    };
+    const m = measureTags(pool, tags, named.length ? "report" : "name");
+    byCategory[c.name] = { ...m, signal: signalFor(m, c.verdict, pool.paced.length) };
   }
-
-  const days = snaps.map((s) => new Date(s.at).toISOString().slice(0, 10)).sort();
   return {
-    snapshots: snaps.length,
-    apps: paced.length,
+    snapshots: pool.snapshots,
+    apps: pool.paced.length,
     windowDays: WINDOW_DAYS,
-    firstDay: days[0],
-    lastDay: days[days.length - 1],
-    poolPace,
+    firstDay: pool.days[0],
+    lastDay: pool.days[pool.days.length - 1],
+    poolPace: pool.poolPace,
     byCategory,
   };
+}
+
+export interface Comparable {
+  appid: number;
+  name: string;
+  price?: string;
+  released?: string;
+  reviews: number;
+  positivePct?: number;
+  pace: number;
+  /** The idea's tags this game carries. */
+  shared: string[];
+}
+
+export interface Comparables {
+  tags: string[];
+  /** check = tags the idea check named; text = matched from the genre field or pitch. */
+  tagSource: "check" | "text";
+  measure: TagMeasure;
+  poolPace: number;
+  apps: number;
+  snapshots: number;
+  windowDays: number;
+  /** Closest measured new indie releases: most shared tags first, then fastest. */
+  closest: Comparable[];
+  /** Wishlisted upcoming indie games sharing a tag: the competition that hasn't launched yet. */
+  upcoming: { appid: number; name: string; shared: string[] }[];
+}
+
+/**
+ * Real games near an idea, from saved snapshots up to `asOfIso`. Tags come from the check's
+ * steamTags, else the genre field, else the pitch. Null when there is no pool or no tag.
+ */
+export async function getComparables(idea: { steamTags?: string[]; genre?: string; pitch: string }, asOfIso: string): Promise<Comparables | null> {
+  const pool = await loadPool(new Date(asOfIso).getTime());
+  if (pool.paced.length < MIN_APPS) return null;
+  const named = namedTags(idea.steamTags, pool.vocab).slice(0, 4);
+  const fromGenre = idea.genre ? matchTags(idea.genre, pool.vocab, 4) : [];
+  const tags = named.length ? named : fromGenre.length ? fromGenre : matchTags(idea.pitch, pool.vocab, 3);
+  if (!tags.length) return null;
+
+  const wanted = new Map(tags.map((t) => [key(t), t]));
+  const sharedOf = (app: MarketApp) => [...new Set(app.tags.map((t) => wanted.get(key(t))).filter((t): t is string => Boolean(t)))];
+  const closest = pool.paced
+    .map((p) => ({ p, shared: sharedOf(p.app) }))
+    .filter((x) => x.shared.length > 0)
+    .sort((a, b) => b.shared.length - a.shared.length || b.p.pace - a.p.pace)
+    .slice(0, 6)
+    .map(({ p, shared }) => ({
+      appid: p.app.appid,
+      name: p.app.name,
+      price: p.app.price,
+      released: p.app.released,
+      reviews: p.app.reviews ?? 0,
+      positivePct: p.app.positivePct,
+      pace: p.pace,
+      shared,
+    }));
+  const upcoming = pool.upcoming
+    .map((app) => ({ appid: app.appid, name: app.name, shared: sharedOf(app) }))
+    .filter((u) => u.shared.length > 0)
+    .slice(0, 6);
+
+  return {
+    tags,
+    tagSource: named.length ? "check" : "text",
+    measure: measureTags(pool, tags, "report"),
+    poolPace: pool.poolPace,
+    apps: pool.paced.length,
+    snapshots: pool.snapshots,
+    windowDays: WINDOW_DAYS,
+    closest,
+    upcoming,
+  };
+}
+
+/** The same, as text for the idea-check prompt. */
+export function comparablesContext(c: Comparables | null): string {
+  if (!c || !c.closest.length) return "";
+  const fmt = (x: number) => (x >= 10 ? x.toFixed(0) : x.toFixed(1));
+  const m = c.measure;
+  return `The app's own measurements (Valve data from ${c.snapshots} saved snapshots, last ${c.windowDays} days). Tags matched for this idea: ${c.tags.join(", ")}. ${m.n} of ${c.apps} popular new indie releases carry one; their median review pace is ${fmt(m.medianPace)}/day (${m.ratio.toFixed(1)}× the pool median of ${fmt(c.poolPace)}/day). Closest by shared tags:\n${c.closest
+    .map((x) => `- ${x.name} (appid ${x.appid}${x.price ? `, ${x.price}` : ""}${x.released ? `, released ${x.released}` : ""}): ${x.reviews} reviews, ${fmt(x.pace)}/day${x.positivePct != null ? `, ${x.positivePct}% positive` : ""}; shares ${x.shared.join(", ")}`)
+    .join("\n")}${c.upcoming.length ? `\nUpcoming wishlisted indie games sharing these tags: ${c.upcoming.map((u) => u.name).join(", ")}.` : ""}`;
 }
 
 /** "hotter" = the data looks better than the verdict says; "cooler" = worse. */

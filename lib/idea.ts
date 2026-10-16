@@ -3,6 +3,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { runClaudeResearch } from "./claude";
 import { notify } from "./notify";
+import { comparablesContext, getComparables } from "./measured";
 import { appLine } from "./research";
 import { scrubReport } from "./scrub";
 import { getLatestReport } from "./storage";
@@ -41,6 +42,8 @@ export interface IdeaResult {
   risks: string[];
   sharpen: string[];
   nextSteps: string[];
+  /** 2–4 exact Steam tags for the idea; the app measures comparables with them (lib/measured.ts). */
+  steamTags?: string[];
   sources: { title: string; url: string }[];
 }
 
@@ -166,7 +169,7 @@ function categoryLine(c: NonNullable<Report["categories"]>[number]) {
   return `- ${c.name} [${c.verdict}]: ${bits.filter(Boolean).join("; ")}`;
 }
 
-function prompt(input: IdeaInput, report: Report) {
+function prompt(input: IdeaInput, report: Report, measured: string) {
   const m = report.marketSnapshot;
   const idea = [
     `Pitch: ${input.pitch}`,
@@ -195,12 +198,13 @@ Recent breakouts:
 ${report.breakouts.map((b) => `- ${b.name}${b.appid ? ` (appid ${b.appid})` : ""}${b.price ? `, ${b.price}` : ""}: ${b.note}`).join("\n")}
 ${m?.newIndie.length ? `\nPopular new indie releases on Steam (last 90 days, from Valve's API):\n${m.newIndie.map(appLine).join("\n")}` : ""}
 ${m?.upcomingIndie.length ? `\nMost-wishlisted upcoming indie games on Steam:\n${m.upcomingIndie.map(appLine).join("\n")}` : ""}
-
+${measured ? `\n${measured}\nWeigh these measured numbers in the verdict and pick comparables from them where they fit.\n` : ""}
 Then:
 1. Place the idea on the category board: which categories it falls in and what their verdicts mean for it.
 2. Find 3–6 comparable Steam games (recent where possible), with price and how they did. Use the data above first, then a few searches (about 5–10 searches and fetches at most).
 3. Give an overall verdict for this idea (build / consider / careful / avoid), a realistic price, and whether the scope fits the team and timeline.
 4. List strengths, risks, concrete ways to sharpen the hook, and next steps (e.g. what to prototype first, what to test with a Steam page or demo).
+5. Name 2–4 exact Steam store tags that best describe the idea, spelled as in the Steam data above.
 
 Return the result as structured output. Number sources from 0.`;
 }
@@ -226,6 +230,7 @@ const SCHEMA = {
     risks: { type: "array", items: { type: "string" } },
     sharpen: { type: "array", items: { type: "string" }, description: "Concrete ways to make the hook stronger." },
     nextSteps: { type: "array", items: { type: "string" } },
+    steamTags: { type: "array", items: { type: "string" }, description: "2–4 exact Steam store tag names for the idea, e.g. \"Roguelike Deckbuilder\", \"Online Co-Op\"." },
     sources: { type: "array", items: { type: "object", required: ["title", "url"], properties: { title: { type: "string" }, url: { type: "string" } } } },
   },
 };
@@ -253,6 +258,7 @@ function normalize(raw: unknown): IdeaResult {
     risks: strs(d.risks),
     sharpen: strs(d.sharpen),
     nextSteps: strs(d.nextSteps),
+    steamTags: strs(d.steamTags).map((t) => t.trim()).filter((t) => t.length <= 40).slice(0, 4),
     sources: (d.sources ?? []).filter((s) => typeof s?.url === "string" && s.url.startsWith("http")).map((s) => ({ title: String(s.title || s.url), url: s.url })),
   };
   return scrubReport(r as never) as IdeaResult;
@@ -273,7 +279,11 @@ async function latest(check: IdeaCheck): Promise<IdeaCheck> {
 export async function runIdea(check: IdeaCheck) {
   try {
     const report = await getLatestReport();
-    const { data } = await runClaudeResearch({ system: SYSTEM, prompt: prompt(check.input, report), schema: SCHEMA, model: MODEL, timeoutMs: TIMEOUT_MS });
+    // The app's own comparables from saved Steam snapshots (no Claude usage; never fails the check).
+    const measured = await getComparables(check.input, new Date().toISOString())
+      .then(comparablesContext)
+      .catch(() => "");
+    const { data } = await runClaudeResearch({ system: SYSTEM, prompt: prompt(check.input, report, measured), schema: SCHEMA, model: MODEL, timeoutMs: TIMEOUT_MS });
     const result = normalize(data);
     if (!result.headline) throw new Error("The check came back incomplete");
     await save({ ...(await latest(check)), state: "done", finishedAt: new Date().toISOString(), result, reportId: report.id });
