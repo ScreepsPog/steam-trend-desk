@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { TagMeasure } from "@/lib/measured";
 import type { Category, Source, Verdict } from "@/lib/types";
 import Cite from "./Cite";
 import Hl from "./Hl";
@@ -19,7 +20,18 @@ const sdbLink = (name: string, appid?: number) =>
 
 type Art = Record<number, { capsule?: string; header?: string }>;
 
-export default function CategoryBoard({ categories, sources, art = {} }: { categories: Category[]; sources: Source[]; art?: Art }) {
+export default function CategoryBoard({
+  categories,
+  sources,
+  art = {},
+  measured = {},
+}: {
+  categories: Category[];
+  sources: Source[];
+  art?: Art;
+  /** From getMeasured(): Valve review-pace numbers per category; null when no Steam tag matched. */
+  measured?: Record<string, TagMeasure | null>;
+}) {
   const [filter, setFilter] = useState<Verdict | "all">("all");
   // On a phone each card's details fold away; this tracks the ones opened.
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -106,7 +118,9 @@ export default function CategoryBoard({ categories, sources, art = {} }: { categ
               )}
             </dl>
 
-            {Boolean(c.winningHook || c.risks || c.engineFit || c.examples?.length) && (
+            {measured[c.name] && <MeasuredStrip m={measured[c.name]!} />}
+
+            {Boolean(c.winningHook || c.risks || c.engineFit || c.examples?.length || measured[c.name]?.fastest.length) && (
               <button type="button" className="cat-toggle" aria-expanded={open.has(c.name)} onClick={() => toggleOpen(c.name)}>
                 {open.has(c.name) ? "Less ▴" : "Hook, risks and examples ▾"}
               </button>
@@ -128,6 +142,21 @@ export default function CategoryBoard({ categories, sources, art = {} }: { categ
                 </p>
               )}
 
+              {Boolean(measured[c.name]?.fastest.length) && (
+                <p className="cat-line">
+                  <b>Fastest new releases</b>{" "}
+                  {measured[c.name]!.fastest.map((f, i) => (
+                    <span key={f.appid}>
+                      {i > 0 && " · "}
+                      <a href={sdbLink(f.name, f.appid)} target="_blank" rel="noreferrer" className="cm-app" title={`${f.reviews.toLocaleString("en-US")} reviews · open on SteamDB`}>
+                        {f.name}
+                      </a>{" "}
+                      <span className="num">{fmtPace(f.pace)}/day</span>
+                    </span>
+                  ))}
+                </p>
+              )}
+
               {c.examples && c.examples.length > 0 && (
                 <ul className="cat-ex">
                   {c.examples.map((e) => (
@@ -144,6 +173,56 @@ export default function CategoryBoard({ categories, sources, art = {} }: { categ
           </article>
         ))}
       </div>
+    </div>
+  );
+}
+
+const fmtPace = (x: number) => (x >= 10 ? Math.round(x).toLocaleString("en-US") : x.toFixed(1));
+/** Marker position on a log scale from ¼× to 4× the pool median (center = the pool). */
+const meterPos = (ratio: number) => Math.min(100, Math.max(0, 50 + (Math.log2(Math.max(ratio, 0.01)) / 2) * 50));
+
+/** Valve review pace for the category's Steam tags, beside the researcher's verdict. */
+function MeasuredStrip({ m }: { m: TagMeasure }) {
+  const thin = m.n < 5;
+  return (
+    <div className={`cat-measured${m.signal ? ` sig-${m.signal}` : ""}`}>
+      <div className="cm-head">
+        <span className="kind kind-data">Measured</span>
+        <span className="cm-tags" title={m.tagSource === "report" ? "Steam tags named in the report" : "Steam tags matched from the category name"}>
+          {m.tags.join(" · ")}
+        </span>
+      </div>
+      {m.n === 0 ? (
+        <>
+          <p className="cm-line">None of Steam&apos;s popular new indie releases in the window carry these tags.</p>
+          {m.signal === "cooler" && <p className="cm-flag">▼ The data runs cooler than this verdict.</p>}
+        </>
+      ) : (
+        <>
+          <div className="cm-meter" role="img" aria-label={`Median review pace ${m.ratio.toFixed(1)} times the new-indie median`}>
+            <span className="cm-mid" aria-hidden />
+            <span className="cm-dot" style={{ left: `${meterPos(m.ratio)}%` }} aria-hidden />
+          </div>
+          <div className="cm-scale" aria-hidden>
+            <span>¼×</span>
+            <span>new-indie median</span>
+            <span>4×</span>
+          </div>
+          <p className="cm-line">
+            <b className="num">{fmtPace(m.medianPace)}</b> reviews/day median · <b className="num">{m.ratio.toFixed(1)}×</b> the pool · {m.n} release{m.n === 1 ? "" : "s"}
+            {m.medianPositive != null && <> · {m.medianPositive}% positive</>}
+            {m.medianPrice != null && <> · ${m.medianPrice.toFixed(2)} median</>}
+            {m.topSellers > 0 && <> · {m.topSellers} in weekly top sellers</>}
+          </p>
+          {thin ? (
+            <p className="cm-flag thin">Thin sample: fewer than 5 releases so far.</p>
+          ) : m.signal === "cooler" ? (
+            <p className="cm-flag">▼ The data runs cooler than this verdict.</p>
+          ) : m.signal === "hotter" ? (
+            <p className="cm-flag">▲ The data runs hotter than this verdict.</p>
+          ) : null}
+        </>
+      )}
     </div>
   );
 }

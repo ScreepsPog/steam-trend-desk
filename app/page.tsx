@@ -18,6 +18,7 @@ import { getArt, getLiveCharts, steamdbApp, steamdbSearch, steamStore } from "@/
 import { getLatestReport, getReport, listReports } from "@/lib/storage";
 import { getTrends } from "@/lib/trends";
 import { reportSummary } from "@/lib/summary";
+import { getMeasured, MIN_APPS } from "@/lib/measured";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +55,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
     ...chart.games.slice(0, 15).map((g) => g.appid ?? 0),
     ...(report.categories ?? []).flatMap((c) => (c.examples ?? []).map((e) => e.appid ?? 0)),
   ]);
+  // Valve review pace per category from saved snapshots up to this report (no Claude call).
+  const measured = report.categories?.length ? await getMeasured(report.categories, report.generatedAt).catch(() => null) : null;
   const nav = [
     { id: "answer", label: "Short answer" },
     { id: "changes", label: "What changed" },
@@ -167,7 +170,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
         <section className="panel board" id="board">
           <h2>Categories to look at</h2>
           <p className="muted small">Each category is scored for a small indie team, best bet first. Game names link to SteamDB.</p>
-          <CategoryBoard categories={report.categories} sources={sources} art={art} />
+          {measured && measured.apps > 0 && (
+            <p className="muted small cm-note">
+              <span className="kind kind-data">Measured</span> Valve&apos;s own numbers, not the researcher&apos;s: reviews per day since release for {measured.apps}{" "}
+              popular new indie releases in {measured.snapshots} saved snapshot{measured.snapshots === 1 ? "" : "s"} (last {measured.windowDays} days), against the
+              median of that pool. The pool already leans toward hits, so compare tags with each other; agreement is only called with {MIN_APPS}+ releases.
+            </p>
+          )}
+          <CategoryBoard categories={report.categories} sources={sources} art={art} measured={measured?.byCategory} />
         </section>
       )}
 
