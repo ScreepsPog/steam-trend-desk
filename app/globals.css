@@ -539,6 +539,8 @@ h2 + .small, h2 + .muted.small { margin: 0 0 18px; }
 .meta-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 25%, transparent); }
 .meta-dot.old { background: var(--accent-2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-2) 25%, transparent); }
 .meta-item { padding-left: 18px; border-left: 1px solid var(--line); }
+.copy-btn { padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--text); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.copy-btn:hover { border-color: var(--accent); color: var(--accent); }
 @media (max-width: 640px) { .meta-item { padding-left: 0; border-left: 0; } }
 .key-note { padding: 1px 10px; border-radius: 99px; border: 1px solid var(--line); }
 /* Category board: cover-art strip from each category's example games */

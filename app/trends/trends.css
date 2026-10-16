@@ -113,3 +113,5 @@
   .tr-sparks li { grid-template-columns: minmax(0, 1fr) 44px 48px; }
   .tr-sparks .spark { grid-column: 1 / -1; grid-row: 2; }
 }
+.tr-csv { font-size: 13px; color: var(--muted); }
+.tr-csv a { color: var(--accent); font-weight: 600; }

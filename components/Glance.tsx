@@ -1,4 +1,5 @@
 import { fmtCompact } from "@/lib/format";
+import { topBets } from "@/lib/summary";
 import Hl from "./Hl";
 import type { Report, Verdict } from "@/lib/types";
 
@@ -127,12 +128,11 @@ export default function Glance({ report }: { report: Report }) {
 /** The best bets on the board as prominent cards: the actionable core of the short answer. */
 export function TopBets({ report, art = {} }: { report: Report; art?: Record<number, { capsule?: string; header?: string }> }) {
   const cats = report.categories ?? [];
-  const build = cats.filter((c) => c.verdict === "build").slice(0, 3);
-  const bets = build.length ? build : cats.filter((c) => c.verdict === "consider").slice(0, 3);
+  const { bets, allBuild } = topBets(cats);
   if (!bets.length) return null;
   return (
     <div className="topbets">
-      <h3 className="glance-h">{build.length ? "Best bets right now" : "Closest to a safe bet right now"}</h3>
+      <h3 className="glance-h">{allBuild ? "Best bets right now" : "Closest to a safe bet right now"}</h3>
       <ol className="topbets-list">
         {bets.map((c, i) => (
           <li key={c.name} className={`topbet v-${c.verdict}`}>

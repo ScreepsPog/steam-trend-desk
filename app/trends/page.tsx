@@ -267,6 +267,22 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
           {range !== "all" && t.totalDays > days.length && ` · ${t.totalDays} saved in all`}
           {" · "}costs nothing: built from saved reports
         </span>
+        {days.length > 0 && (
+          <span className="tr-csv">
+            Download CSV:{" "}
+            <a href={`/api/trends/csv?range=${range}&kind=verdicts`} download>
+              verdicts
+            </a>
+            {t.tagRows.length > 0 && (
+              <>
+                {" · "}
+                <a href={`/api/trends/csv?range=${range}&kind=tags`} download>
+                  tag shares
+                </a>
+              </>
+            )}
+          </span>
+        )}
       </div>
 
       {!enough ? (

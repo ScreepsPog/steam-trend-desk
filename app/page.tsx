@@ -5,6 +5,7 @@ import Cite from "@/components/Cite";
 import Glance, { GlanceTiles, TopBets } from "@/components/Glance";
 import Hl, { splitLede } from "@/components/Hl";
 import SectionNav from "@/components/SectionNav";
+import CopySummary from "@/components/CopySummary";
 import HistoryPicker from "@/components/HistoryPicker";
 import LiveChart from "@/components/LiveChart";
 import Trends from "@/components/Trends";
@@ -16,6 +17,7 @@ import { currentStatus } from "@/lib/runner";
 import { getArt, getLiveCharts, steamdbApp, steamdbSearch, steamStore } from "@/lib/steam";
 import { getLatestReport, getReport, listReports } from "@/lib/storage";
 import { getTrends } from "@/lib/trends";
+import { reportSummary } from "@/lib/summary";
 
 export const dynamic = "force-dynamic";
 
@@ -94,6 +96,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
         <span className="meta-item">↻ Daily at 6:00 AM</span>
         <span className="meta-item">
           {sources.length} sources · {steamdbCount} SteamDB
+        </span>
+        <span className="meta-item">
+          <CopySummary
+            text={reportSummary(report, new Date(report.generatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Los_Angeles" }))}
+          />
         </span>
       </div>
 
