@@ -65,6 +65,14 @@ export async function listReports(): Promise<ReportSummary[]> {
   return out;
 }
 
+/** Every saved report (no history cap), newest first, plus the seed. For long-range trends. */
+export async function listAllReports(): Promise<ReportSummary[]> {
+  const keys = (await listReportKeys()).sort().reverse();
+  const out = keys.map((key) => summaryFromId(idFromKey(key))).filter((s): s is ReportSummary => s !== null);
+  out.push({ id: SEED.id, generatedAt: SEED.generatedAt, origin: SEED.origin });
+  return out;
+}
+
 export async function getReport(id: string): Promise<Report | null> {
   if (id === SEED.id) return SEED;
   if (!/^[\w-]+$/.test(id)) return null;

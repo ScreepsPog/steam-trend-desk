@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { TagRow, Trends as TrendData } from "@/lib/trends";
 import type { Verdict } from "@/lib/types";
 
@@ -11,7 +12,7 @@ const W = 180;
 const H = 34;
 const PAD = 5;
 
-function Spark({ row, days }: { row: TagRow; days: string[] }) {
+export function Spark({ row, days }: { row: TagRow; days: string[] }) {
   const pts = row.shares
     .map((v, i) => (v == null ? null : { i, v }))
     .filter((p): p is { i: number; v: number } => p !== null);
@@ -52,7 +53,10 @@ export default function Trends({ data }: { data: TrendData }) {
 
   return (
     <section className="panel trends" id="trends">
-      <h2>Trends over time</h2>
+      <div className="trends-head">
+        <h2>Trends over time</h2>
+        <Link className="trends-more" href="/trends">Open full trends →</Link>
+      </div>
       <p className="muted small">
         One report per day (the last one each day), for the last {Math.max(days.length, 1)} day{days.length === 1 ? "" : "s"}. Built from saved
         reports, so it costs nothing to keep.

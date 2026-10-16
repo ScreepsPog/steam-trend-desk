@@ -33,3 +33,6 @@ export const hostOf = (url: string) => {
 };
 
 export const isSteamDB = (url: string) => /(^|\.)steamdb\.info$/.test(hostOf(url));
+
+/** "2026-10-15" → "Oct 15". Days are calendar days (Pacific), so read them at noon to avoid shifting. */
+export const shortDay = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });

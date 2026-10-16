@@ -291,6 +291,8 @@ main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; }
 @media (max-width: 860px) { .changed-grid { grid-template-columns: 1fr; gap: 16px; } }
 
 /* Trends over time (components/Trends.tsx) */
+.trends-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.trends-more { font-weight: 600; font-size: 14px; white-space: nowrap; }
 .trends-wait { margin: 0; padding: 14px 16px; border: 1px dashed var(--line); border-radius: var(--radius); color: var(--muted); font-size: 14px; }
 .trends-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 28px; }
 .vtl { display: grid; grid-template-columns: minmax(120px, 230px) 1fr; gap: 5px 12px; align-items: center; }
