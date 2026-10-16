@@ -18,6 +18,7 @@ import { getArt, getLiveCharts, steamdbApp, steamdbSearch, steamStore } from "@/
 import { getLatestReport, getReport, listReports } from "@/lib/storage";
 import { getTrends } from "@/lib/trends";
 import { reportSummary } from "@/lib/summary";
+import { getAppUpdate } from "@/lib/app-update";
 import { getMeasured, MIN_APPS } from "@/lib/measured";
 
 export const dynamic = "force-dynamic";
@@ -55,6 +56,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
     ...chart.games.slice(0, 15).map((g) => g.appid ?? 0),
     ...(report.categories ?? []).flatMap((c) => (c.examples ?? []).map((e) => e.appid ?? 0)),
   ]);
+  const update = await getAppUpdate();
+  const freshUpdate = update?.updatedAt && Date.now() - new Date(update.updatedAt).getTime() < 24 * 3_600_000 ? update : null;
   // Valve review pace per category from saved snapshots up to this report (no Claude call).
   const measured = report.categories?.length ? await getMeasured(report.categories, report.generatedAt).catch(() => null) : null;
   const nav = [
@@ -124,6 +127,25 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
       {status.state === "failed" && status.error && (
         <p className="banner warn">
           <b>The last research run didn't finish.</b> {status.error}
+        </p>
+      )}
+
+      {freshUpdate && freshUpdate.changes && freshUpdate.changes.length > 0 && (
+        <details className="banner update-banner">
+          <summary>
+            <b>The app updated itself</b> {relative(freshUpdate.updatedAt!)} with {freshUpdate.changes.length} change{freshUpdate.changes.length === 1 ? "" : "s"} from
+            GitHub. <span className="link-like">What&apos;s new</span>
+          </summary>
+          <ul>
+            {freshUpdate.changes.map((c, i) => (
+              <li key={i}>{c}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {update && (update.status === "failed" || (update.status === "skipped" && /changed on this PC/.test(update.message))) && (
+        <p className="banner warn">
+          <b>Automatic update didn&apos;t run.</b> {update.message}
         </p>
       )}
 
@@ -347,6 +369,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
           </p>
         </footer>
       )}
+      <p className="app-version muted">
+        {update?.head ? <>Version {update.head}</> : "Version unknown"}
+        {update?.status === "skipped" && !/changed on this PC/.test(update.message) ? <> · {update.message}</> : null}
+        {update && update.status !== "skipped" && <> · update check {relative(update.checkedAt)}</>}
+      </p>
     </main>
   );
 }

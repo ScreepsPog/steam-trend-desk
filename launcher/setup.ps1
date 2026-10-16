@@ -112,7 +112,70 @@ if (-not (Test-Path $claudeSettings)) {
   Write-Host 'Added Claude Code settings (.claude\settings.json)'
 }
 
-# 4. Install + build ------------------------------------------------------------
+# 4. Automatic updates from GitHub ---------------------------------------------
+# Connects this folder to the GitHub repo once, so every launch can pull the latest version
+# (open-app.ps1 -> Update-FromGit). Files that differ from GitHub are backed up first.
+Step 'Automatic updates from GitHub'
+function Connect-GitHub {
+  $ErrorActionPreference = 'Continue'
+  if ((Get-EnvValue 'AUTO_UPDATE') -eq '0') { Write-Host 'Automatic updates are off (AUTO_UPDATE=0 in .env.local).'; return }
+  if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+    Write-Host 'Git is needed for automatic updates.' -ForegroundColor Yellow
+    if ((Get-Command winget -ErrorAction SilentlyContinue) -and (Read-Host 'Install Git for Windows now with winget? (Y/n)') -notmatch '^[nN]') {
+      winget install --id Git.Git -e --accept-source-agreements --accept-package-agreements
+      $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+    }
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Write-Host 'Skipped: install Git from https://git-scm.com and run Setup.cmd again to turn on updates.' -ForegroundColor Yellow; return }
+  }
+  $repo = Get-UpdateRepo
+  $branch = Get-UpdateBranch
+  if (Test-Path (Join-Path $Root '.git')) {
+    $remote = (& git -C $Root remote get-url origin 2>$null | Out-String).Trim()
+    Write-Host "Already connected to $remote. The app updates itself from '$branch' each time you open it." -ForegroundColor Green
+    # Run one fetch here, where a sign-in window can appear if the repo is private, so later updates work silently.
+    & git -C $Root fetch --quiet origin $branch
+    if ($LASTEXITCODE -ne 0) { Write-Host "Couldn't fetch from GitHub. Updates will retry each launch." -ForegroundColor Yellow }
+    return
+  }
+  if ((Read-Host "Connect this folder to $repo so the app updates itself when you open it? (Y/n)") -match '^[nN]') { return }
+
+  & git -C $Root init --quiet
+  & git -C $Root remote add origin $repo
+  Write-Host 'Fetching from GitHub (a sign-in window may open if the repo is private)...'
+  & git -C $Root fetch --quiet origin $branch
+  if ($LASTEXITCODE -ne 0) {
+    Remove-Item -Recurse -Force (Join-Path $Root '.git')
+    Write-Host "Couldn't fetch $repo. Nothing was changed; run Setup.cmd again to retry." -ForegroundColor Yellow
+    return
+  }
+
+  # Back up any local file that differs from the GitHub version before switching to it.
+  $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+  $backup = Join-Path $DataDir "pre-update-backup\$stamp"
+  $saved = 0
+  foreach ($line in (& git -C $Root -c core.quotePath=false ls-tree -r "origin/$branch")) {
+    if ($line -notmatch '^\d+ blob ([0-9a-f]+)\t(.+)$') { continue }
+    $hash = $Matches[1]; $rel = $Matches[2]
+    $local = Join-Path $Root $rel
+    if (-not (Test-Path -LiteralPath $local)) { continue }
+    $localHash = (& git -C $Root hash-object -- $local | Out-String).Trim()
+    if ($localHash -ne $hash) {
+      $dest = Join-Path $backup $rel
+      New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
+      Copy-Item -LiteralPath $local -Destination $dest -Force
+      $saved++
+    }
+  }
+  & git -C $Root checkout --quiet -f -B $branch "origin/$branch"
+  & git -C $Root branch --quiet --set-upstream-to "origin/$branch" $branch
+  if ($LASTEXITCODE -ne 0) { Write-Host "Connected, but setting the upstream branch failed." -ForegroundColor Yellow }
+  if ($saved) { Write-Host "Switched to the GitHub version. $saved file(s) that differed were backed up to $backup" -ForegroundColor Yellow }
+  else { Write-Host 'Connected. This folder now matches GitHub.' -ForegroundColor Green }
+  Write-Host 'Your reports, idea checks and settings (.data, .env.local) are not in the repo and were left alone.'
+}
+Connect-GitHub
+
+# 5. Install + build ------------------------------------------------------------
 Step 'Installing packages and building (a minute or two)'
 Push-Location $Root
 try {
@@ -122,7 +185,7 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 } finally { Pop-Location }
 
-# 5. Desktop + Start menu shortcuts --------------------------------------------
+# 6. Desktop + Start menu shortcuts --------------------------------------------
 Step 'Creating shortcuts'
 $shell = New-Object -ComObject WScript.Shell
 $targets = @(
@@ -140,7 +203,7 @@ foreach ($lnkPath in $targets) {
   Write-Host "Created $lnkPath"
 }
 
-# 6. Daily research at 6 AM ------------------------------------------------------
+# 7. Daily research at 6 AM ------------------------------------------------------
 Step 'Scheduling the daily research run (6:00 AM)'
 try {
   $action = New-ScheduledTaskAction -Execute (Join-Path $env:WINDIR 'System32\wscript.exe') `

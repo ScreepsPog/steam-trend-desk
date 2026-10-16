@@ -135,3 +135,88 @@ function Find-AppBrowser {
   }
   return $null
 }
+
+# ---- Automatic updates from GitHub ---------------------------------------------
+# On launch the app pulls the latest version (fast-forward only) before the "rebuild if stale" check,
+# so a merged change on GitHub shows up the next time the shortcut is opened. Setup.cmd connects the
+# folder once. Turn it off with AUTO_UPDATE=0 in .env.local.
+$RepoUrl = 'https://github.com/ScreepsPog/steam-trend-desk.git'
+$UpdateFile = Join-Path $DataDir 'update.json'
+
+function Get-UpdateRepo { $u = Get-EnvValue 'UPDATE_REPO'; if ($u) { return $u } else { return $RepoUrl } }
+function Get-UpdateBranch { $b = Get-EnvValue 'UPDATE_BRANCH'; if ($b) { return $b } else { return 'main' } }
+
+# Runs git in the project folder without ever prompting (a hidden launcher can't answer).
+# Returns @{ Code; Out } with stdout+stderr as one string.
+function Invoke-Git([string[]]$GitArgs) {
+  $ErrorActionPreference = 'Continue'
+  $env:GIT_TERMINAL_PROMPT = '0'
+  $env:GCM_INTERACTIVE = 'never'
+  $all = @('-C', $Root, '-c', 'http.lowSpeedLimit=1000', '-c', 'http.lowSpeedTime=20') + $GitArgs
+  $out = & git @all 2>&1 | ForEach-Object { "$_" }
+  return @{ Code = $LASTEXITCODE; Out = (($out | Out-String).Trim()) }
+}
+
+function Save-UpdateState($State) {
+  New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
+  $json = $State | ConvertTo-Json -Depth 4
+  [System.IO.File]::WriteAllText($UpdateFile, $json, (New-Object System.Text.UTF8Encoding $false))
+}
+
+# Pulls the latest version. Never overwrites local edits and never fails the launch:
+# whatever happens is logged and saved to .data\update.json for the app's footer.
+function Update-FromGit {
+  $state = [ordered]@{ checkedAt = (Get-Date).ToUniversalTime().ToString('o'); status = 'skipped'; message = ''; head = ''; changes = @() }
+  try {
+    if ((Get-EnvValue 'AUTO_UPDATE') -eq '0') { $state.message = 'Automatic updates are off (AUTO_UPDATE=0).'; return }
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { $state.message = 'Git is not installed. Run Setup.cmd to turn on automatic updates.'; return }
+    if (-not (Test-Path (Join-Path $Root '.git'))) { $state.message = 'This folder is not connected to GitHub yet. Run Setup.cmd to turn on automatic updates.'; return }
+
+    $state.head = (Invoke-Git @('rev-parse', '--short', 'HEAD')).Out
+    $dirty = Invoke-Git @('status', '--porcelain', '--untracked-files=no')
+    if ($dirty.Out) {
+      $state.message = 'Files in the app folder were changed on this PC, so the update was skipped to keep those edits. Commit or undo them to get updates again.'
+      return
+    }
+    $branch = Get-UpdateBranch
+    $fetch = Invoke-Git @('fetch', '--quiet', 'origin', $branch)
+    if ($fetch.Code -ne 0) { $state.status = 'failed'; $state.message = "Couldn't reach GitHub: $($fetch.Out)"; return }
+
+    $behind = (Invoke-Git @('rev-list', '--count', "HEAD..origin/$branch")).Out
+    if ($behind -eq '0') { $state.status = 'current'; $state.message = 'Up to date.'; return }
+
+    $before = (Invoke-Git @('rev-parse', 'HEAD')).Out
+    $merge = Invoke-Git @('merge', '--ff-only', '--quiet', "origin/$branch")
+    if ($merge.Code -ne 0) {
+      $state.status = 'failed'
+      $state.message = "This copy has commits that aren't on GitHub, so it can't update by itself: $($merge.Out)"
+      return
+    }
+    $changed = (Invoke-Git @('diff', '--name-only', $before, 'HEAD')).Out -split "`r?`n"
+    $state.changes = @((Invoke-Git @('log', '--format=%s', '-n', '12', "$before..HEAD")).Out -split "`r?`n" | Where-Object { $_ })
+    $state.head = (Invoke-Git @('rev-parse', '--short', 'HEAD')).Out
+    $state.status = 'updated'
+    $state.updatedAt = $state.checkedAt
+    $state.message = "Updated to the latest version ($behind new change$(if ($behind -ne '1') { 's' }))."
+
+    # New or changed packages: reinstall before the build check rebuilds the site.
+    if ($changed -contains 'package-lock.json' -or $changed -contains 'package.json') {
+      Write-Log 'launcher' 'Packages changed; running npm ci'
+      $p = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', "cd /d `"$Root`" && npm ci --no-fund --no-audit" -WindowStyle Hidden -Wait -PassThru
+      if ($p.ExitCode -ne 0) { throw "npm ci failed after the update (exit $($p.ExitCode))" }
+    }
+  } catch {
+    $state.status = 'failed'
+    $state.message = $_.Exception.Message
+  } finally {
+    # Keep the last successful update's time and list, so the footer can still say when it was.
+    if ($state.status -ne 'updated' -and (Test-Path $UpdateFile)) {
+      try {
+        $prev = Get-Content $UpdateFile -Raw | ConvertFrom-Json
+        if ($prev.updatedAt) { $state.updatedAt = $prev.updatedAt; $state.changes = @($prev.changes | Where-Object { $_ }) }
+      } catch {}
+    }
+    Save-UpdateState $state
+    Write-Log 'launcher' "Update check: $($state.status). $($state.message)"
+  }
+}

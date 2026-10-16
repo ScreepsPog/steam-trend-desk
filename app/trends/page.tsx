@@ -4,6 +4,7 @@ import { MixChart, StepChart } from "@/components/TrendCharts";
 import { Spark } from "@/components/Trends";
 import { shortDay } from "@/lib/format";
 import { steamdbApp, steamdbSearch } from "@/lib/steam";
+import { getTrackRecord, HORIZON_DAYS, type TrackRecord } from "@/lib/track-record";
 import { getTrendHistory, parseRange, RANGES, VERDICTS, type CategoryHistory, type TrendEvent, type TrendRange } from "@/lib/trends";
 import type { Verdict } from "@/lib/types";
 import "./trends.css";
@@ -227,10 +228,85 @@ function Detail({ c, days, range, events }: { c: CategoryHistory; days: string[]
   );
 }
 
+const fmtRatio = (r: number) => `${r.toFixed(1)}×`;
+
+/** How past calls held up against the games released after them (lib/track-record.ts). */
+function TrackRecordPanel({ t, range }: { t: TrackRecord; range: TrendRange }) {
+  const judged = t.results.length;
+  return (
+    <section className="panel tr-record" id="record">
+      <h2>How the calls held up</h2>
+      <p className="muted small">
+        <span className="kind kind-data">Measured</span> Each verdict is checked {t.horizonDays} days after it was given, against the new indie releases that came
+        out after it (Valve review pace). A Build or Consider call holds up when releases with the category&apos;s Steam tags beat the median new release;
+        Careful or Avoid when they trail it.
+      </p>
+      {!judged ? (
+        <p className="trends-wait">
+          No call is old enough to check yet{t.pending ? ` (${t.pending} waiting)` : ""}.
+          {t.nextDue ? ` The first can be checked around ${shortDay(t.nextDue)}.` : ` Checks start ${HORIZON_DAYS} days after the first report with Steam data.`}
+        </p>
+      ) : (
+        <>
+          <div className="tiles">
+            <div className="tile">
+              <span className="tile-label">Held up</span>
+              <span className="tile-value num">
+                {t.held} of {judged}
+              </span>
+              <span className="tile-sub">{Math.round((t.held / judged) * 100)}% of checked calls</span>
+            </div>
+            {VERDICTS.filter((v) => t.byVerdict[v].calls).map((v) => (
+              <div className="tile" key={v}>
+                <span className="tile-label">
+                  <Pill v={v} /> calls
+                </span>
+                <span className="tile-value num">{fmtRatio(t.byVerdict[v].medianRatio)}</span>
+                <span className="tile-sub">
+                  median vs new releases · {t.byVerdict[v].held}/{t.byVerdict[v].calls} held
+                </span>
+              </div>
+            ))}
+          </div>
+          <ul className="events tr-calls">
+            {t.results.slice(0, 20).map((r, i) => (
+              <li key={i}>
+                <span className="ev-day num">{shortDay(r.day)}</span>
+                <span className={`ev-dir ${r.held ? "up" : "down"}`} aria-label={r.held ? "Held up" : "Missed"}>
+                  {r.held ? "✓" : "✗"}
+                </span>
+                <Link href={href(range, r.name)} className="ev-name">
+                  {r.name}
+                </Link>
+                <span className="ev-pills">
+                  <Pill v={r.verdict} />{" "}
+                  {r.n ? (
+                    <>
+                      went on to <b className="num">{fmtRatio(r.ratio)}</b> ({r.n} of {r.pool} releases)
+                    </>
+                  ) : (
+                    <>none of the {r.pool} new releases after it carried these tags</>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {(t.pending > 0 || t.unjudged > 0) && judged > 0 && (
+        <p className="muted tiny">
+          {t.pending > 0 && `${t.pending} newer call${t.pending === 1 ? " is" : "s are"} still inside ${t.horizonDays} days. `}
+          {t.unjudged > 0 && `${t.unjudged} couldn't be checked (no matching tags, or too few releases in their window).`}
+        </p>
+      )}
+    </section>
+  );
+}
+
 export default async function TrendsPage({ searchParams }: { searchParams: Promise<{ range?: string; cat?: string }> }) {
   const sp = await searchParams;
   const range = parseRange(sp.range);
-  const t = await getTrendHistory(range);
+  const [t, record] = await Promise.all([getTrendHistory(range), getTrackRecord(new Date().toISOString()).catch(() => null)]);
   const { days, categories, events } = t;
   const selected = sp.cat ? categories.find((c) => slug(c.name) === slug(sp.cat!)) : undefined;
   const enough = days.length >= 2;
@@ -342,6 +418,8 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
           </div>
 
           {selected && <Detail c={selected} days={days} range={range} events={events} />}
+
+          {record && <TrackRecordPanel t={record} range={range} />}
 
           <section className="panel">
             <h2>Category verdicts, day by day</h2>

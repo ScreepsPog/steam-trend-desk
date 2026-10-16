@@ -14,6 +14,8 @@ Which kinds of PC games should an indie team look at on Steam right now? This ap
    - schedules the daily research run for 6:00 AM in Task Scheduler.
 2. Double-click the **Steam Trend Desk** shortcut. The site opens in its own window (Edge app mode). When you close the window, the background server stops by itself once any research run in progress has finished.
 
+**App updates:** Setup connects the folder to GitHub. Each time you open the app it pulls the latest version of `main` first and rebuilds if anything changed; the report page then shows what's new. If you edited files in the folder yourself, the update is skipped (and the page says so) so your edits aren't lost. Set `AUTO_UPDATE=0` in `.env.local` to turn it off.
+
 **Daily updates:** Task Scheduler runs one research pass at 6 AM. If the PC was off, it runs when you next log in. Opening the app also catches up if the report is more than 20 hours old.
 
 **Update now:** the button in the app starts a fresh research pass (about 3–8 minutes) and shows the new report when it's done.

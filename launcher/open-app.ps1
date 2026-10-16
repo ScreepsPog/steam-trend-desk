@@ -31,6 +31,8 @@ try {
   }
 
   if (-not (Test-ServerUp)) {
+    # Pull the latest version from GitHub first; the build check below then rebuilds if anything changed.
+    Update-FromGit
     Ensure-Build -Quiet
     Start-Server
   }

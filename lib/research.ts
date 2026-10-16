@@ -1,6 +1,7 @@
 import "server-only";
 import { runClaudeResearch } from "./claude";
 import { getMeasured, measuredContext } from "./measured";
+import { getTrackRecord, trackRecordContext } from "./track-record";
 import { scrubReport } from "./scrub";
 import { getLiveCharts } from "./steam";
 import { getSteamMarket } from "./steam-market";
@@ -279,10 +280,13 @@ function normalize(d: Draft): Draft {
 
 export async function runResearch(origin: "manual" | "scheduled"): Promise<Report> {
   const [charts, market, prev] = await Promise.all([getLiveCharts(25), getSteamMarket(), getLatestReport()]);
-  // The app's own tag measurements for the previous board (saved snapshots only; never fails the run).
-  const measured = await getMeasured(prev.categories ?? [], new Date().toISOString())
-    .then(measuredContext)
-    .catch(() => "");
+  // The app's own tag measurements and track record (saved snapshots only; never fails the run).
+  const nowIso = new Date().toISOString();
+  const [measuredText, recordText] = await Promise.all([
+    getMeasured(prev.categories ?? [], nowIso).then(measuredContext).catch(() => ""),
+    getTrackRecord(nowIso).then(trackRecordContext).catch(() => ""),
+  ]);
+  const measured = [measuredText, recordText].filter(Boolean).join("\n\n");
   const { data } = await runClaudeResearch({
     system: SYSTEM,
     prompt: researchPrompt(charts, market, prev, measured),

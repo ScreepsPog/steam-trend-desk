@@ -16,9 +16,9 @@ import type { Category, MarketApp, Report, Verdict } from "./types";
 export { MIN_APPS };
 export const WINDOW_DAYS = 90;
 /** Days since release are floored at this, so a launch-week spike doesn't dominate. */
-const MIN_AGE_DAYS = 7;
+export const MIN_AGE_DAYS = 7;
 /** Tags that every app in the pool carries, or that say nothing about the kind of game. */
-const SKIP_TAGS = new Set(["indie", "singleplayer", "early access", "free to play"]);
+export const SKIP_TAGS = new Set(["indie", "singleplayer", "early access", "free to play"]);
 const DAY = 86_400_000;
 
 export interface PaceApp {
@@ -63,7 +63,7 @@ export interface Measured {
   byCategory: Record<string, TagMeasure | null>;
 }
 
-const median = (xs: number[]) => {
+export const median = (xs: number[]) => {
   if (!xs.length) return 0;
   const s = [...xs].sort((a, b) => a - b);
   const m = s.length >> 1;
@@ -75,7 +75,7 @@ const priceOf = (p?: string) => {
   const n = Number(p.replace(/[^0-9.]/g, ""));
   return Number.isFinite(n) && n > 0 ? n : undefined;
 };
-const key = (s: string) => s.toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9&]+/g, " ").trim();
+export const key = (s: string) => s.toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9&]+/g, " ").trim();
 
 /** Well-known Steam tags, so a category can match a tag even when no release in the pool carries it (zero is a signal too). */
 const COMMON_TAGS = [
@@ -149,12 +149,7 @@ async function loadPool(asOf: number): Promise<Pool> {
       return { app, pace: (app.reviews ?? 0) / age };
     });
 
-  const vocab = new Map<string, string>(COMMON_TAGS.map((t) => [key(t), t]));
-  const learn = (apps: MarketApp[]) => {
-    for (const app of apps) for (const t of app.tags) if (!SKIP_TAGS.has(t.toLowerCase())) vocab.set(key(t), t);
-  };
-  learn(paced.map((p) => p.app));
-  learn([...sellers.values()]);
+  const vocab = buildVocab([...paced.map((p) => p.app), ...sellers.values()]);
 
   return {
     snapshots: snaps.length,
@@ -167,8 +162,21 @@ async function loadPool(asOf: number): Promise<Pool> {
   };
 }
 
+/** Tag vocabulary by normalized key: tags seen on these apps win over the built-in list. */
+export function buildVocab(apps: Iterable<MarketApp>): Map<string, string> {
+  const vocab = new Map<string, string>(COMMON_TAGS.map((t) => [key(t), t]));
+  for (const app of apps) for (const t of app.tags) if (!SKIP_TAGS.has(t.toLowerCase())) vocab.set(key(t), t);
+  return vocab;
+}
+
+/** A category's Steam tags: the researcher's steamTags, else matched from its name. */
+export function tagsForCategory(c: Pick<Category, "name" | "steamTags">, vocab: Map<string, string>) {
+  const named = namedTags(c.steamTags, vocab);
+  return named.length ? { tags: named, tagSource: "report" as const } : { tags: matchTags(c.name, vocab), tagSource: "name" as const };
+}
+
 /** Steam tags named in free text (a category name, a genre field, a pitch), most specific first. */
-function matchTags(text: string, vocab: Map<string, string>, max = 3): string[] {
+export function matchTags(text: string, vocab: Map<string, string>, max = 3): string[] {
   const plain = ` ${key(text)} `;
   const aliased = ALIASES.reduce((n, [re, to]) => n.replace(re, to), plain);
   const found = [...vocab.entries()].filter(([k]) => k && (plain.includes(` ${k} `) || aliased.includes(` ${k} `))).map(([, t]) => t);
@@ -178,11 +186,11 @@ function matchTags(text: string, vocab: Map<string, string>, max = 3): string[] 
 }
 
 /** Tags given by the researcher, spelled as in the snapshots when they appear there. */
-const namedTags = (tags: string[] | undefined, vocab: Map<string, string>) => [
+export const namedTags = (tags: string[] | undefined, vocab: Map<string, string>) => [
   ...new Set((tags ?? []).filter((t) => !SKIP_TAGS.has(t.toLowerCase())).map((t) => vocab.get(key(t)) ?? t)),
 ];
 
-const hasAny = (tags: string[]) => {
+export const hasAny = (tags: string[]) => {
   const wanted = new Set(tags.map(key));
   return (app: MarketApp) => app.tags.some((t) => wanted.has(key(t)));
 };
@@ -222,14 +230,13 @@ export async function getMeasured(categories: Category[], asOfIso: string): Prom
   const pool = await loadPool(new Date(asOfIso).getTime());
   const byCategory: Record<string, TagMeasure | null> = {};
   for (const c of categories) {
-    const named = namedTags(c.steamTags, pool.vocab);
-    const tags = named.length ? named : matchTags(c.name, pool.vocab);
+    const { tags, tagSource } = tagsForCategory(c, pool.vocab);
     // No strips until there is a pool to compare with (e.g. a fresh install with only the seed report).
     if (!tags.length || pool.paced.length < MIN_APPS) {
       byCategory[c.name] = null;
       continue;
     }
-    const m = measureTags(pool, tags, named.length ? "report" : "name");
+    const m = measureTags(pool, tags, tagSource);
     byCategory[c.name] = { ...m, signal: signalFor(m, c.verdict, pool.paced.length) };
   }
   return {
