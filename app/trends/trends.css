@@ -109,3 +109,7 @@
 
 .tr-sparks li { grid-template-columns: minmax(90px, 1fr) minmax(120px, 200px) 44px 48px; }
 .tr-sparks .spark { width: 100%; }
+@media (max-width: 640px) {
+  .tr-sparks li { grid-template-columns: minmax(0, 1fr) 44px 48px; }
+  .tr-sparks .spark { grid-column: 1 / -1; grid-row: 2; }
+}
