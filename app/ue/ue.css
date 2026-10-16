@@ -1,0 +1,52 @@
+/* Unreal log helper (app/ue, components/UeLogTool.tsx) */
+
+.ue-drop { border-radius: var(--radius); outline: 2px dashed transparent; outline-offset: 3px; transition: outline-color 0.15s; }
+.ue-drop.on { outline-color: var(--accent); }
+.ue-input textarea {
+  display: block; width: 100%; min-height: 200px; resize: vertical; box-sizing: border-box; background: var(--bg); color: var(--text);
+  border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; font: 12.5px/1.5 var(--mono); white-space: pre; overflow-wrap: normal;
+}
+.ue-input textarea:focus { outline: 2px solid color-mix(in srgb, var(--accent) 50%, transparent); border-color: var(--accent); }
+.ue-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 12px; }
+.ue-file { cursor: pointer; }
+.ue-file input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.ue-file:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ue-tiles { margin-top: 4px; }
+.ue-tiles a { color: var(--accent); }
+
+.ue-issues { display: grid; gap: 12px; margin-top: 14px; }
+.ue-issue { border: 1px solid var(--line); border-left: 3px solid var(--bad); border-radius: var(--radius); padding: 14px 16px; background: var(--bg); min-width: 0; }
+.ue-issue header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.ue-issue h3 { margin: 0; font-size: 16px; flex: 1 1 200px; }
+.ue-code { font: 700 12px var(--mono); color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); border-radius: 6px; padding: 2px 7px; }
+.ue-jump { font-size: 12.5px; color: var(--accent); white-space: nowrap; }
+.ue-modules { margin: 10px 0 0; font-size: 13.5px; }
+.ue-modules code { font: 600 12.5px var(--mono); color: var(--accent-2); }
+.ue-issue-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; margin-top: 8px; }
+.ue-issue h4 { margin: 6px 0 4px; font: 600 10.5px var(--mono); text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+.ue-issue ul { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.5; }
+.ue-issue li + li { margin-top: 3px; }
+
+.ue-lines { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; max-height: 70vh; overflow-y: auto; }
+.ue-line { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); gap: 10px; padding: 4px 10px 4px 0; border-left: 3px solid transparent; scroll-margin-top: 80px; }
+.ue-line + .ue-line { border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.ue-line:target { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.ue-n { text-align: right; font: 11.5px/1.6 var(--mono); color: var(--muted); user-select: none; }
+.ue-text { font: 12.5px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+.ue-stamp { color: var(--muted); opacity: 0.7; margin-right: 4px; }
+.ue-text b { font-weight: 700; }
+.ue-text .em-code { color: var(--bad); }
+.ue-text .em-path { color: var(--accent); font-weight: 600; }
+.ue-text .em-name { color: var(--accent-2); font-weight: 600; }
+.sev-fatal { border-left-color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); }
+.sev-error { border-left-color: var(--bad); }
+.sev-warning { border-left-color: var(--accent-2); }
+.sev-stack { border-left-color: var(--opinion); }
+.sev-stack .ue-text { color: color-mix(in srgb, var(--text) 80%, var(--muted)); }
+.ue-line.first .ue-n::before { content: "▶ "; color: var(--bad); }
+
+@media (max-width: 640px) {
+  .ue-issue-cols { grid-template-columns: minmax(0, 1fr); }
+  .ue-line { grid-template-columns: 3.2em minmax(0, 1fr); gap: 6px; }
+  .ue-input textarea { min-height: 160px; }
+}
