@@ -49,6 +49,7 @@ A local Next.js 16 / React 19 app that tells an indie developer which kinds of P
 - Reports never mention blocked pages or HTTP errors (owner's rule). The system prompt says so, and `lib/scrub.ts` drops any such sentence when a report is saved and when one is loaded.
 - Findings are tagged `data` (measured/estimated) or `opinion` (analyst view); keep that distinction.
 - Styling lives in `app/globals.css` with CSS variables for dark/light themes. No CSS framework. Dark is the default; light applies under `prefers-color-scheme: light` unless `<html data-theme="dark">`, or always with `data-theme="light"` — keep the two light blocks identical. `components/ThemeSwitch.tsx` (footer, from `app/layout.tsx`) sets `data-theme` and saves it as `std:theme` in localStorage; an inline script in the layout applies it before paint. Verdict colors come from `--vc` (`.v-build` …); verdict-colored text uses `color-mix(in srgb, var(--vc) var(--ink-mix), var(--text))` so it stays readable in light mode. Check new layouts at 360–390 px wide: grids that collapse to one column need `minmax(0, 1fr)`.
+- Design work: `.claude/settings.json` enables the `frontend-design` and `superpowers` plugins (official marketplace) for sessions that design or restyle the app; research runs never load them. Their advice sits under these conventions: keep the CSS variables, both themes, no CSS framework, and the 360–390 px check.
 - Windows PowerShell 5.1 compatibility for `launcher/*.ps1` (no `??`, no ternaries); write `.env.local` without a BOM.
 
 ## Secrets
