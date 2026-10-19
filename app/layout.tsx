@@ -1,6 +1,10 @@
 import type { Metadata, Viewport } from "next";
+import { Barlow } from "next/font/google";
 import ThemeSwitch from "@/components/ThemeSwitch";
 import "./globals.css";
+
+// Barlow is downloaded at build time and served by the app itself (no request to Google at runtime).
+const barlow = Barlow({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-barlow", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Steam Trend Desk",
@@ -12,8 +16,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4f6f9" },
-    { media: "(prefers-color-scheme: dark)", color: "#0d1117" },
+    { media: "(prefers-color-scheme: light)", color: "#e9eef3" },
+    { media: "(prefers-color-scheme: dark)", color: "#1b2838" },
   ],
 };
 
@@ -22,7 +26,7 @@ const THEME_SCRIPT = `try{var t=localStorage.getItem("std:theme");if(t==="light"
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={barlow.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>

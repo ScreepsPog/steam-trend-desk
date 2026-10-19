@@ -1,76 +1,84 @@
 :root {
-  --bg: #0d1117;
-  --bg-2: #131a24;
-  --panel: #161f2c;
-  --line: #24314a;
-  --text: #e6ebf2;
-  --muted: #8d9bb0;
-  --accent: #5ec2ff;
-  --accent-2: #ffb547;
-  --good: #4fd18b;
-  --bad: #ff7a7a;
-  --opinion: #c39bff;
-  --sdb: #7fdcff;
+  --bg: #1b2838;
+  --bg-2: #172331;
+  --panel: #202f40;
+  --line: #2c4259;
+  --text: #dfe5ea;
+  --muted: #8f9eab;
+  --accent: #66c0f4;
+  --accent-2: #e5a93a;
+  --good: #a4d007;
+  --bad: #e06c5a;
+  --opinion: #b99cf2;
+  --sdb: #66c0f4;
   --v-careful: var(--accent-2);
   /* How much of a verdict color text keeps (light mode darkens it toward the text color for contrast). */
   --ink-mix: 100%;
   --shadow: none;
-  --radius: 10px;
-  --sans: ui-sans-serif, "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --radius: 4px;
+  /* Steam's store header glow at the top of every page. */
+  --top-glow: linear-gradient(180deg, #2a475e 0, rgba(42, 71, 94, 0) 360px);
+  --btn: linear-gradient(90deg, #47bfff 5%, #1a44c2 95%);
+  --btn-text: #ffffff;
+  /* Barlow (bundled by next/font in app/layout.tsx) for text and labels, close to Steam's own face; --code stays a true monospace. */
+  --sans: var(--font-barlow), "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --mono: var(--font-barlow), "Segoe UI", system-ui, sans-serif;
+  --code: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
   color-scheme: dark;
 }
 
 /* Light theme: follows the system unless the theme switch picked one (data-theme on <html>). */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --bg: #f4f6f9;
-    --bg-2: #eaeef4;
+    --bg: #e9eef3;
+    --bg-2: #dde5ec;
     --panel: #ffffff;
-    --line: #d8dee8;
-    --text: #141b26;
-    --muted: #5b6779;
-    --accent: #0a74c2;
-    --accent-2: #b86a00;
-    --good: #1a8a52;
-    --bad: #c7303f;
-    --opinion: #7a4bd1;
-    --sdb: #0a6c99;
-    --v-careful: #b07d00;
+    --line: #c9d4de;
+    --text: #1b2838;
+    --muted: #556677;
+    --accent: #1a6aa8;
+    --accent-2: #a96500;
+    --good: #4d7a00;
+    --bad: #b5322a;
+    --opinion: #6b47c2;
+    --sdb: #1a6aa8;
+    --v-careful: #9a6c00;
     --ink-mix: 72%;
     --hl: #8a4a00;
     --hero-glow: color-mix(in srgb, var(--accent) 7%, transparent);
     --shadow: 0 1px 2px rgba(20, 27, 38, 0.06), 0 4px 14px rgba(20, 27, 38, 0.05);
+    --top-glow: linear-gradient(180deg, #c7d7e5 0, rgba(199, 215, 229, 0) 320px);
+    --btn: linear-gradient(90deg, #2a8fd8 5%, #1a44c2 95%);
     color-scheme: light;
   }
 }
 :root[data-theme="light"] {
-  --bg: #f4f6f9;
-  --bg-2: #eaeef4;
+  --bg: #e9eef3;
+  --bg-2: #dde5ec;
   --panel: #ffffff;
-  --line: #d8dee8;
-  --text: #141b26;
-  --muted: #5b6779;
-  --accent: #0a74c2;
-  --accent-2: #b86a00;
-  --good: #1a8a52;
-  --bad: #c7303f;
-  --opinion: #7a4bd1;
-  --sdb: #0a6c99;
-  --v-careful: #b07d00;
+  --line: #c9d4de;
+  --text: #1b2838;
+  --muted: #556677;
+  --accent: #1a6aa8;
+  --accent-2: #a96500;
+  --good: #4d7a00;
+  --bad: #b5322a;
+  --opinion: #6b47c2;
+  --sdb: #1a6aa8;
+  --v-careful: #9a6c00;
   --ink-mix: 72%;
   --hl: #8a4a00;
   --hero-glow: color-mix(in srgb, var(--accent) 7%, transparent);
   --shadow: 0 1px 2px rgba(20, 27, 38, 0.06), 0 4px 14px rgba(20, 27, 38, 0.05);
+  --top-glow: linear-gradient(180deg, #c7d7e5 0, rgba(199, 215, 229, 0) 320px);
+  --btn: linear-gradient(90deg, #2a8fd8 5%, #1a44c2 95%);
   color-scheme: light;
 }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body {
-  background:
-    radial-gradient(1200px 500px at 85% -10%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 60%),
-    var(--bg);
+  background: var(--top-glow) no-repeat, var(--bg);
   color: var(--text);
   font: 15px/1.55 var(--sans);
   -webkit-font-smoothing: antialiased;
@@ -664,3 +672,21 @@ a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible
 .update-banner[open] .link-like { display: none; }
 .update-banner ul { margin: 8px 0 0; padding-left: 20px; font-size: 13.5px; }
 .app-version { margin: 18px 0 0; font-size: 12px; text-align: center; }
+
+/* ---- Steam client look: squarer shapes, Steam-style buttons, Barlow headings ---- */
+.panel, .hero { border-radius: 6px; }
+.brand h1 { letter-spacing: 0.01em; }
+.brand-mark { border-radius: 4px; }
+h2 { letter-spacing: 0.12em; }
+.update-btn { background: var(--btn); color: var(--btn-text); border-radius: 2px; font-weight: 600; letter-spacing: 0.02em; }
+.update-btn:disabled { background: var(--bg-2); color: var(--text); }
+.nav-link { border-radius: 2px; border-color: transparent; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.nav-link:hover { background: var(--accent); color: var(--btn-text); border-color: transparent; text-decoration: none; }
+.chip, .tag, .vpill, .vbadge, .kind, .copy-btn, .theme-switch, .theme-switch button { border-radius: 2px; }
+.vbadge { letter-spacing: 0.1em; }
+.cat, .card, .tile, .bets li, .topbet-link { border-radius: 4px; }
+.num { font-feature-settings: "tnum"; }
+code, pre, kbd { font-family: var(--code); }
+/* Steam's olive green muddies a large tinted card in light mode; keep the tint faint there. */
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .cat.v-build { background: color-mix(in srgb, var(--good) 3%, var(--bg-2)); } }
+:root[data-theme="light"] .cat.v-build { background: color-mix(in srgb, var(--good) 3%, var(--bg-2)); }
