@@ -21,8 +21,8 @@
   --btn: linear-gradient(90deg, #47bfff 5%, #1a44c2 95%);
   --btn-text: #ffffff;
   /* Desktop app title bar (components/DeskTitleBar.tsx); electron/main.cjs uses the same colors for the window buttons. */
-  --titlebar: #171a21;
-  --titlebar-text: #9aa4ad;
+  --titlebar: #2a475e;
+  --titlebar-text: #b4c4d1;
   --titlebar-on: #ffffff;
   /* Barlow (bundled by next/font in app/layout.tsx) for text and labels, close to Steam's own face; --code stays a true monospace. */
   --sans: var(--font-barlow), "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
@@ -53,8 +53,8 @@
     --shadow: 0 1px 2px rgba(20, 27, 38, 0.06), 0 4px 14px rgba(20, 27, 38, 0.05);
     --top-glow: linear-gradient(180deg, #c7d7e5 0, rgba(199, 215, 229, 0) 320px);
     --btn: linear-gradient(90deg, #2a8fd8 5%, #1a44c2 95%);
-    --titlebar: #cfd9e3;
-    --titlebar-text: #4a5c6e;
+    --titlebar: #c7d7e5;
+    --titlebar-text: #3b5063;
     --titlebar-on: #1b2838;
     color-scheme: light;
   }
@@ -79,8 +79,8 @@
   --shadow: 0 1px 2px rgba(20, 27, 38, 0.06), 0 4px 14px rgba(20, 27, 38, 0.05);
   --top-glow: linear-gradient(180deg, #c7d7e5 0, rgba(199, 215, 229, 0) 320px);
   --btn: linear-gradient(90deg, #2a8fd8 5%, #1a44c2 95%);
-  --titlebar: #cfd9e3;
-  --titlebar-text: #4a5c6e;
+  --titlebar: #c7d7e5;
+  --titlebar-text: #3b5063;
   --titlebar-on: #1b2838;
   color-scheme: light;
 }
@@ -705,7 +705,11 @@ code, pre, kbd { font-family: var(--code); }
 .link-btn { background: none; border: 0; padding: 0; font: 600 13px var(--sans); color: var(--accent); cursor: pointer; }
 .link-btn:hover { text-decoration: underline; }
 html[data-desk] { --desk-h: 40px; }
-html[data-desk] body { padding-top: var(--desk-h); }
+html[data-desk] body {
+  padding-top: var(--desk-h);
+  /* The glow starts where the bar ends, in the bar's colour, so the two read as one surface. */
+  background: var(--top-glow) 0 var(--desk-h) / 100% 360px no-repeat, var(--bg);
+}
 /* Paints the bar (and keeps the window draggable) before the page's script has loaded. */
 html[data-desk] body::before { content: ""; position: fixed; inset: 0 0 auto; height: var(--desk-h); background: var(--titlebar); z-index: 49; -webkit-app-region: drag; }
 html[data-desk] .secnav { top: var(--desk-h); }
@@ -715,15 +719,18 @@ html[data-desk] .masthead > .nav-link, html[data-desk] .controls > .nav-link { d
 .desk-bar {
   position: fixed; inset: 0 0 auto; height: var(--desk-h); z-index: 50; display: flex; align-items: stretch; gap: 4px;
   background: var(--titlebar); color: var(--titlebar-text); font: 500 13.5px var(--sans); -webkit-app-region: drag; user-select: none;
+  transition: box-shadow 0.15s;
   /* Windows draws minimize/maximize/close at the right; leave their width free. */
   padding-left: 6px; padding-right: max(150px, calc(100% - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100%)));
 }
 .desk-bar button, .desk-bar a { -webkit-app-region: no-drag; }
-.desk-nav-arrows { display: flex; align-items: center; }
-.desk-nav-arrows button { width: 30px; height: 30px; display: grid; place-items: center; background: none; border: 0; border-radius: 3px; color: var(--titlebar-text); cursor: pointer; }
+/* No edge at the top of the page; a hairline once the page scrolls under the bar. */
+.desk-bar.scrolled { box-shadow: 0 1px 0 color-mix(in srgb, var(--line) 80%, transparent), 0 4px 12px rgba(0, 0, 0, 0.12); }
+.desk-nav-arrows { display: flex; align-items: center; margin-right: 6px; opacity: 0.75; }
+.desk-nav-arrows:hover { opacity: 1; }
+.desk-nav-arrows button { width: 28px; height: 28px; display: grid; place-items: center; background: none; border: 0; border-radius: 3px; color: var(--titlebar-text); cursor: pointer; }
 .desk-nav-arrows button:hover { background: color-mix(in srgb, var(--titlebar-on) 10%, transparent); color: var(--titlebar-on); }
 .desk-nav-arrows svg, .desk-update svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.desk-mark { align-self: center; display: grid; place-items: center; width: 20px; height: 20px; margin: 0 8px 0 6px; border-radius: 3px; font-size: 10px; color: #fff; background: linear-gradient(135deg, #66c0f4, #1a44c2); }
 .desk-tabs { display: flex; align-items: stretch; gap: 2px; min-width: 0; overflow: hidden; }
 .desk-tabs a { display: flex; align-items: center; padding: 0 12px; color: var(--titlebar-text); text-decoration: none; white-space: nowrap; border-bottom: 2px solid transparent; border-top: 2px solid transparent; }
 .desk-tabs a:hover { color: var(--titlebar-on); text-decoration: none; }

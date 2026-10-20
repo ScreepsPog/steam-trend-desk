@@ -7,7 +7,8 @@ import { relative } from "@/lib/format";
 
 /**
  * The desktop app's title bar (only inside the Electron window, see electron/main.cjs; in a
- * browser this renders nothing). Steam-client style: back/forward, the app's sections as tabs,
+ * browser this renders nothing). It takes the colour of the page's top glow so it reads as part of the
+ * page: back/forward, the app's sections as tabs,
  * and, only when GitHub has something new, a green "Update available" button that opens the
  * update panel. Updating always waits for a click. Windows draws its own min/max/close buttons
  * at the right edge (titleBarOverlay), so the bar leaves that space free.
@@ -63,6 +64,14 @@ export default function DeskTitleBar() {
   const pathname = usePathname();
   const panelRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLButtonElement>(null);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 2);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     const d = window.desk;
@@ -129,7 +138,7 @@ export default function DeskTitleBar() {
   const active = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
   return (
-    <header className="desk-bar">
+    <header className={scrolled ? "desk-bar scrolled" : "desk-bar"}>
       <div className="desk-nav-arrows">
         <button type="button" onClick={() => desk.nav("back")} aria-label="Back" title="Back (Alt+Left)">
           <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -142,9 +151,6 @@ export default function DeskTitleBar() {
           </svg>
         </button>
       </div>
-      <span className="desk-mark" aria-hidden="true">
-        ▲
-      </span>
       <nav className="desk-tabs" aria-label="App sections">
         {TABS.map((t) => (
           <Link key={t.href} href={t.href} className={active(t.href) ? "on" : undefined} aria-current={active(t.href) ? "page" : undefined}>

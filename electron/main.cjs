@@ -4,7 +4,7 @@
 // started here with the system Node.js, so research keeps running through Claude Code on the
 // owner's subscription exactly as before. Updates come from the GitHub repo, only when the owner
 // clicks "Update and restart" (electron/updater.cjs).
-const { app, BrowserWindow, ipcMain, Notification, shell, dialog } = require("electron");
+const { app, BrowserWindow, ipcMain, Notification, nativeTheme, shell } = require("electron");
 const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const net = require("node:net");
@@ -20,8 +20,12 @@ const ICON = path.join(ROOT, "launcher", "app.ico");
 const LOADING = path.join(__dirname, "loading.html");
 const NEXT_BIN = path.join(ROOT, "node_modules", "next", "dist", "bin", "next");
 const CHECK_EVERY_MS = 3 * 3_600_000;
-// Title bar colors, matched to --titlebar in app/globals.css.
-const BAR = { dark: { color: "#171a21", symbolColor: "#c7d5e0" }, light: { color: "#cfd9e3", symbolColor: "#1b2838" } };
+// Title bar colors: the top of the page's glow (--titlebar in app/globals.css), so the bar and
+// Windows' buttons blend into the page instead of sitting on a separate band.
+const BAR = { dark: { color: "#2a475e", symbolColor: "#c7d5e0" }, light: { color: "#c7d7e5", symbolColor: "#1b2838" } };
+const PAGE_BG = { dark: "#1b2838", light: "#e9eef3" };
+// Follows Windows' light/dark setting until the page reports its own choice (theme switch).
+const systemMode = () => (nativeTheme.shouldUseDarkColors ? "dark" : "light");
 const BAR_HEIGHT = 40;
 
 app.setAppUserModelId("SteamTrendDesk.App");
@@ -83,9 +87,9 @@ function createWindow() {
     show: false,
     title: "Steam Trend Desk",
     icon: ICON,
-    backgroundColor: "#1b2838",
+    backgroundColor: PAGE_BG[systemMode()],
     titleBarStyle: "hidden",
-    titleBarOverlay: { ...BAR.dark, height: BAR_HEIGHT },
+    titleBarOverlay: { ...BAR[systemMode()], height: BAR_HEIGHT },
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   if (b.maximized) win.maximize();
@@ -361,7 +365,7 @@ ipcMain.on("desk:theme", (_e, mode) => {
   if (win && process.platform !== "darwin" && (mode === "dark" || mode === "light")) {
     try {
       win.setTitleBarOverlay({ ...BAR[mode], height: BAR_HEIGHT });
-      win.setBackgroundColor(mode === "dark" ? "#1b2838" : "#e9eef3");
+      win.setBackgroundColor(PAGE_BG[mode]);
     } catch {}
   }
 });
