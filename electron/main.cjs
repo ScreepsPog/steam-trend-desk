@@ -124,8 +124,8 @@ function createWindow() {
     const k = input.key;
     if (k === "F5" || (input.control && k.toLowerCase() === "r")) win.webContents.reload();
     else if (input.control && input.shift && k.toLowerCase() === "i") win.webContents.toggleDevTools();
-    else if (input.alt && k === "ArrowLeft" && win.webContents.navigationHistory.canGoBack()) win.webContents.navigationHistory.goBack();
-    else if (input.alt && k === "ArrowRight" && win.webContents.navigationHistory.canGoForward()) win.webContents.navigationHistory.goForward();
+    else if (input.alt && k === "ArrowLeft") step("back");
+    else if (input.alt && k === "ArrowRight") step("forward");
     else return;
     e.preventDefault();
   });
@@ -144,6 +144,28 @@ function createWindow() {
       app.quit();
     });
   });
+}
+
+/** Loads an app page and forgets the loading screen, so Back can't return to it. */
+async function openApp(pathname) {
+  await win.loadURL(BASE + pathname);
+  try {
+    win.webContents.navigationHistory.clear();
+  } catch {}
+}
+
+/** Back/forward within the app's own pages only (never onto the loading screen). */
+function step(dir) {
+  const h = win && win.webContents.navigationHistory;
+  if (!h) return;
+  try {
+    const target = h.getEntryAtIndex(h.getActiveIndex() + (dir === "back" ? -1 : 1));
+    if (!target || !target.url.startsWith(BASE)) return;
+  } catch {
+    return;
+  }
+  if (dir === "back") h.goBack();
+  else h.goForward();
 }
 
 function showLoading(message, error) {
@@ -259,7 +281,7 @@ async function prepareAndOpen(pathname) {
   if (!fs.existsSync(NEXT_BIN)) throw new Error("The app's packages aren't installed. Run Setup.cmd.");
   if (!(await portOpen()) && buildStale()) await build();
   if (!serverReady) await startServer();
-  await win.loadURL(BASE + pathname);
+  await openApp(pathname);
 }
 
 // ---- Updates (only when the owner asks) ----
@@ -330,7 +352,7 @@ async function applyUpdate() {
   if (!pulled.ok) {
     busy = null;
     await startServer().catch(() => {});
-    await win.loadURL(BASE + "/");
+    await openApp("/");
     return { ok: false, message: pulled.message };
   }
   try {
@@ -352,7 +374,7 @@ async function applyUpdate() {
   }
   await startServer();
   busy = null;
-  await win.loadURL(BASE + "/");
+  await openApp("/");
   checkSoon();
   return { ok: true };
 }
@@ -370,10 +392,7 @@ ipcMain.on("desk:theme", (_e, mode) => {
   }
 });
 ipcMain.on("desk:nav", (_e, dir) => {
-  const h = win && win.webContents.navigationHistory;
-  if (!h) return;
-  if (dir === "back" && h.canGoBack()) h.goBack();
-  if (dir === "forward" && h.canGoForward()) h.goForward();
+  if (dir === "back" || dir === "forward") step(dir);
 });
 
 // ---- Start ----
