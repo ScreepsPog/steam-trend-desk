@@ -20,6 +20,10 @@
   --top-glow: linear-gradient(180deg, #2a475e 0, rgba(42, 71, 94, 0) 360px);
   --btn: linear-gradient(90deg, #47bfff 5%, #1a44c2 95%);
   --btn-text: #ffffff;
+  /* Desktop app title bar (components/DeskTitleBar.tsx); electron/main.cjs uses the same colors for the window buttons. */
+  --titlebar: #171a21;
+  --titlebar-text: #9aa4ad;
+  --titlebar-on: #ffffff;
   /* Barlow (bundled by next/font in app/layout.tsx) for text and labels, close to Steam's own face; --code stays a true monospace. */
   --sans: var(--font-barlow), "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --mono: var(--font-barlow), "Segoe UI", system-ui, sans-serif;
@@ -49,6 +53,9 @@
     --shadow: 0 1px 2px rgba(20, 27, 38, 0.06), 0 4px 14px rgba(20, 27, 38, 0.05);
     --top-glow: linear-gradient(180deg, #c7d7e5 0, rgba(199, 215, 229, 0) 320px);
     --btn: linear-gradient(90deg, #2a8fd8 5%, #1a44c2 95%);
+    --titlebar: #cfd9e3;
+    --titlebar-text: #4a5c6e;
+    --titlebar-on: #1b2838;
     color-scheme: light;
   }
 }
@@ -72,6 +79,9 @@
   --shadow: 0 1px 2px rgba(20, 27, 38, 0.06), 0 4px 14px rgba(20, 27, 38, 0.05);
   --top-glow: linear-gradient(180deg, #c7d7e5 0, rgba(199, 215, 229, 0) 320px);
   --btn: linear-gradient(90deg, #2a8fd8 5%, #1a44c2 95%);
+  --titlebar: #cfd9e3;
+  --titlebar-text: #4a5c6e;
+  --titlebar-on: #1b2838;
   color-scheme: light;
 }
 
@@ -690,3 +700,66 @@ code, pre, kbd { font-family: var(--code); }
 /* Steam's olive green muddies a large tinted card in light mode; keep the tint faint there. */
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .cat.v-build { background: color-mix(in srgb, var(--good) 3%, var(--bg-2)); } }
 :root[data-theme="light"] .cat.v-build { background: color-mix(in srgb, var(--good) 3%, var(--bg-2)); }
+
+/* ---- Desktop app (Electron): title bar and update panel, only under html[data-desk] ---- */
+.link-btn { background: none; border: 0; padding: 0; font: 600 13px var(--sans); color: var(--accent); cursor: pointer; }
+.link-btn:hover { text-decoration: underline; }
+html[data-desk] { --desk-h: 40px; }
+html[data-desk] body { padding-top: var(--desk-h); }
+/* Paints the bar (and keeps the window draggable) before the page's script has loaded. */
+html[data-desk] body::before { content: ""; position: fixed; inset: 0 0 auto; height: var(--desk-h); background: var(--titlebar); z-index: 49; -webkit-app-region: drag; }
+html[data-desk] .secnav { top: var(--desk-h); }
+/* The bar has the sections, so the page headers drop their own links to them. */
+html[data-desk] .masthead > .nav-link, html[data-desk] .controls > .nav-link { display: none; }
+
+.desk-bar {
+  position: fixed; inset: 0 0 auto; height: var(--desk-h); z-index: 50; display: flex; align-items: stretch; gap: 4px;
+  background: var(--titlebar); color: var(--titlebar-text); font: 500 13.5px var(--sans); -webkit-app-region: drag; user-select: none;
+  /* Windows draws minimize/maximize/close at the right; leave their width free. */
+  padding-left: 6px; padding-right: max(150px, calc(100% - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100%)));
+}
+.desk-bar button, .desk-bar a { -webkit-app-region: no-drag; }
+.desk-nav-arrows { display: flex; align-items: center; }
+.desk-nav-arrows button { width: 30px; height: 30px; display: grid; place-items: center; background: none; border: 0; border-radius: 3px; color: var(--titlebar-text); cursor: pointer; }
+.desk-nav-arrows button:hover { background: color-mix(in srgb, var(--titlebar-on) 10%, transparent); color: var(--titlebar-on); }
+.desk-nav-arrows svg, .desk-update svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.desk-mark { align-self: center; display: grid; place-items: center; width: 20px; height: 20px; margin: 0 8px 0 6px; border-radius: 3px; font-size: 10px; color: #fff; background: linear-gradient(135deg, #66c0f4, #1a44c2); }
+.desk-tabs { display: flex; align-items: stretch; gap: 2px; min-width: 0; overflow: hidden; }
+.desk-tabs a { display: flex; align-items: center; padding: 0 12px; color: var(--titlebar-text); text-decoration: none; white-space: nowrap; border-bottom: 2px solid transparent; border-top: 2px solid transparent; }
+.desk-tabs a:hover { color: var(--titlebar-on); text-decoration: none; }
+.desk-tabs a.on { color: var(--titlebar-on); border-bottom-color: var(--accent); font-weight: 600; }
+.desk-right { margin-left: auto; display: flex; align-items: center; padding-right: 8px; }
+/* The one loud thing: Steam's green install button, only when there is something to install. */
+.desk-update {
+  display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 12px; border: 0; border-radius: 2px; cursor: pointer;
+  font: 600 12.5px var(--sans); color: #fff; background: linear-gradient(90deg, #75b022 5%, #588a1b 95%); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+.desk-update:hover { background: linear-gradient(90deg, #8ed629 5%, #6aa621 95%); }
+@media (prefers-reduced-motion: no-preference) {
+  .desk-update { animation: desk-arrive 0.5s ease-out 1; }
+  @keyframes desk-arrive { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
+}
+.desk-bar :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.desk-panel {
+  position: fixed; top: calc(var(--desk-h) + 6px); right: max(150px, calc(100% - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100%))); z-index: 60;
+  width: min(380px, calc(100vw - 24px)); padding: 16px 18px; display: grid; gap: 10px; -webkit-app-region: no-drag; user-select: text;
+  background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+.desk-panel-title { margin: 0; font: 600 16px var(--sans); color: var(--text); text-transform: none; letter-spacing: 0; }
+.desk-panel-sub { margin: 0; font-size: 13px; color: var(--muted); }
+.desk-changes { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; display: grid; border-top: 1px solid var(--line); }
+.desk-changes li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.desk-changes time { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.desk-more { color: var(--muted); font-size: 12.5px; }
+.desk-note { margin: 0; font-size: 12.5px; color: var(--muted); }
+.desk-note.warn { color: color-mix(in srgb, var(--accent-2) var(--ink-mix), var(--text)); }
+.desk-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.desk-btn-go, .desk-btn-later { font: 600 13px var(--sans); padding: 8px 14px; border-radius: 2px; border: 0; cursor: pointer; }
+.desk-btn-go { color: #fff; background: linear-gradient(90deg, #75b022 5%, #588a1b 95%); }
+.desk-btn-go:disabled { opacity: 0.55; cursor: default; }
+.desk-btn-later { color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent); }
+.desk-btn-later:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 18%, transparent); }
+@media (max-width: 760px) { .desk-tabs a { padding: 0 8px; } }
+/* Anchors land below the fixed title bar too. */
+html[data-desk] { scroll-padding-top: var(--desk-h); }

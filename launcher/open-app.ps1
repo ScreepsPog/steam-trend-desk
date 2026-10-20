@@ -1,9 +1,20 @@
-# What the desktop shortcut runs: open the app window right away, start the site behind it.
+# Older launcher (a browser window in app mode). Forwards to the desktop app when it is installed.
+# What it does otherwise: open the app window right away, start the site behind it.
 # The window shows loading.html until the server answers, then switches to the app.
 # The server stops by itself once the window is closed and no research run is going.
 # -Link is a steamtrenddesk: link from a notification, e.g. steamtrenddesk://open/idea?id=...
 param([string]$Link = '')
 . "$PSScriptRoot\common.ps1"
+
+# The desktop app replaces this browser-window launcher once it is installed: hand over (with any link,
+# which the app checks itself) so older shortcuts keep working.
+$electron = Get-ElectronPath
+if ($electron) {
+  $eargs = @("`"$Root`"")
+  if ($Link) { $eargs += "`"$($Link.Replace('"', ''))`"" }
+  Start-Process -FilePath $electron -ArgumentList $eargs -WorkingDirectory $Root
+  return
+}
 
 # Only a plain in-app path is accepted from a link; anything else opens the report.
 $startPath = '/'
@@ -31,8 +42,6 @@ try {
   }
 
   if (-not (Test-ServerUp)) {
-    # Pull the latest version from GitHub first; the build check below then rebuilds if anything changed.
-    Update-FromGit
     Ensure-Build -Quiet
     Start-Server
   }

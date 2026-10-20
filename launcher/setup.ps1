@@ -113,8 +113,8 @@ if (-not (Test-Path $claudeSettings)) {
 }
 
 # 4. Automatic updates from GitHub ---------------------------------------------
-# Connects this folder to the GitHub repo once, so every launch can pull the latest version
-# (open-app.ps1 -> Update-FromGit). Files that differ from GitHub are backed up first.
+# Connects this folder to the GitHub repo once, so the desktop app can offer updates
+# (electron/updater.cjs). Files that differ from GitHub are backed up first.
 Step 'Automatic updates from GitHub'
 function Connect-GitHub {
   $ErrorActionPreference = 'Continue'
@@ -131,13 +131,13 @@ function Connect-GitHub {
   $branch = Get-UpdateBranch
   if (Test-Path (Join-Path $Root '.git')) {
     $remote = (& git -C $Root remote get-url origin 2>$null | Out-String).Trim()
-    Write-Host "Already connected to $remote. The app updates itself from '$branch' each time you open it." -ForegroundColor Green
+    Write-Host "Already connected to $remote. The app tells you when '$branch' has an update." -ForegroundColor Green
     # Run one fetch here, where a sign-in window can appear if the repo is private, so later updates work silently.
     & git -C $Root fetch --quiet origin $branch
     if ($LASTEXITCODE -ne 0) { Write-Host "Couldn't fetch from GitHub. Updates will retry each launch." -ForegroundColor Yellow }
     return
   }
-  if ((Read-Host "Connect this folder to $repo so the app updates itself when you open it? (Y/n)") -match '^[nN]') { return }
+  if ((Read-Host "Connect this folder to $repo so the app can tell you about updates? (Y/n)") -match '^[nN]') { return }
 
   & git -C $Root init --quiet
   & git -C $Root remote add origin $repo
@@ -192,10 +192,17 @@ $targets = @(
   (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Steam Trend Desk.lnk'),
   (Join-Path ([Environment]::GetFolderPath('Programs')) 'Steam Trend Desk.lnk')
 )
+# The shortcut opens the desktop app (Electron); the old browser-window launcher is the fallback.
+$electron = Get-ElectronPath
 foreach ($lnkPath in $targets) {
   $lnk = $shell.CreateShortcut($lnkPath)
-  $lnk.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'
-  $lnk.Arguments = "`"$Root\launcher\run-hidden.vbs`" `"$Root\launcher\open-app.ps1`""
+  if ($electron) {
+    $lnk.TargetPath = $electron
+    $lnk.Arguments = "`"$Root`""
+  } else {
+    $lnk.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'
+    $lnk.Arguments = "`"$Root\launcher\run-hidden.vbs`" `"$Root\launcher\open-app.ps1`""
+  }
   $lnk.WorkingDirectory = $Root
   $lnk.IconLocation = "$Root\launcher\app.ico,0"
   $lnk.Description = 'Steam trends for indie developers'
@@ -222,5 +229,6 @@ try {
 Step 'All set'
 Write-Host 'Double-click "Steam Trend Desk" on your desktop to open it.' -ForegroundColor Green
 if ((Read-Host 'Open it now? (Y/n)') -notmatch '^[nN]') {
-  Start-Process -FilePath (Join-Path $env:WINDIR 'System32\wscript.exe') -ArgumentList "`"$Root\launcher\run-hidden.vbs`" `"$Root\launcher\open-app.ps1`""
+  if ($electron) { Start-Process -FilePath $electron -ArgumentList "`"$Root`"" -WorkingDirectory $Root }
+  else { Start-Process -FilePath (Join-Path $env:WINDIR 'System32\wscript.exe') -ArgumentList "`"$Root\launcher\run-hidden.vbs`" `"$Root\launcher\open-app.ps1`"" }
 }

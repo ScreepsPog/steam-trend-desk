@@ -2,7 +2,7 @@ import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 
-/** What launcher/common.ps1 Update-FromGit saved at the last launch (.data/update.json). */
+/** The last applied update (.data/update.json), written by electron/main.cjs or launcher/apply-update.ps1. */
 export interface AppUpdate {
   checkedAt: string;
   status: "updated" | "current" | "skipped" | "failed";

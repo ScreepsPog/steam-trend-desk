@@ -19,6 +19,7 @@ import { getLatestReport, getReport, listReports } from "@/lib/storage";
 import { getTrends } from "@/lib/trends";
 import { reportSummary } from "@/lib/summary";
 import { getAppUpdate } from "@/lib/app-update";
+import { CheckForUpdates } from "@/components/DeskTitleBar";
 import { getMeasured, MIN_APPS } from "@/lib/measured";
 
 export const dynamic = "force-dynamic";
@@ -133,8 +134,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
       {freshUpdate && freshUpdate.changes && freshUpdate.changes.length > 0 && (
         <details className="banner update-banner">
           <summary>
-            <b>The app updated itself</b> {relative(freshUpdate.updatedAt!)} with {freshUpdate.changes.length} change{freshUpdate.changes.length === 1 ? "" : "s"} from
-            GitHub. <span className="link-like">What&apos;s new</span>
+            <b>Updated</b> {relative(freshUpdate.updatedAt!)} with {freshUpdate.changes.length} change{freshUpdate.changes.length === 1 ? "" : "s"} from GitHub.{" "}
+            <span className="link-like">What&apos;s new</span>
           </summary>
           <ul>
             {freshUpdate.changes.map((c, i) => (
@@ -143,9 +144,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
           </ul>
         </details>
       )}
-      {update && (update.status === "failed" || (update.status === "skipped" && /changed on this PC/.test(update.message))) && (
+      {update?.status === "failed" && (
         <p className="banner warn">
-          <b>Automatic update didn&apos;t run.</b> {update.message}
+          <b>The last update didn&apos;t finish.</b> {update.message}
         </p>
       )}
 
@@ -371,8 +372,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
       )}
       <p className="app-version muted">
         {update?.head ? <>Version {update.head}</> : "Version unknown"}
-        {update?.status === "skipped" && !/changed on this PC/.test(update.message) ? <> · {update.message}</> : null}
-        {update && update.status !== "skipped" && <> · update check {relative(update.checkedAt)}</>}
+        {update?.updatedAt && <> · updated {relative(update.updatedAt)}</>}
+        <CheckForUpdates />
       </p>
     </main>
   );

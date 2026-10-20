@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow } from "next/font/google";
+import DeskTitleBar from "@/components/DeskTitleBar";
 import ThemeSwitch from "@/components/ThemeSwitch";
 import "./globals.css";
 
@@ -22,7 +23,9 @@ export const viewport: Viewport = {
 };
 
 // Applies a saved theme choice before the first paint (see components/ThemeSwitch.tsx).
-const THEME_SCRIPT = `try{var t=localStorage.getItem("std:theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
+// Inside the desktop app (electron/main.cjs adds "SteamTrendDesk/" to the user agent) it also marks <html> with
+// data-desk, so the page leaves room for the title bar from the first frame.
+const THEME_SCRIPT = `try{var t=localStorage.getItem("std:theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}if(/ SteamTrendDesk\\//.test(navigator.userAgent))document.documentElement.dataset.desk="1"`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -31,6 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>
+        <DeskTitleBar />
         {children}
         <footer className="site-foot">
           <span>Theme</span>

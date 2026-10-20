@@ -83,10 +83,23 @@ function Start-Server {
   throw "The server didn't start. See $LogDir\server.err.log"
 }
 
+# The desktop app (Electron, see electron/main.cjs), installed by npm into node_modules.
+function Get-ElectronPath {
+  $exe = Join-Path $Root 'node_modules\electron\dist\electron.exe'
+  if (Test-Path $exe) { return $exe } else { return $null }
+}
+
+# Windows of this app: the desktop app, or the older browser window (its own Edge/Chrome profile).
 function Get-AppWindowProcesses {
   $needle = $ProfileDir.ToLower()
-  Get-CimInstance Win32_Process -Filter "Name='msedge.exe' OR Name='chrome.exe'" -ErrorAction SilentlyContinue |
-    Where-Object { $_.CommandLine -and $_.CommandLine.ToLower().Contains($needle) }
+  $rootNeedle = $Root.ToLower()
+  Get-CimInstance Win32_Process -Filter "Name='msedge.exe' OR Name='chrome.exe' OR Name='electron.exe'" -ErrorAction SilentlyContinue |
+    Where-Object {
+      $_.CommandLine -and (
+        ($_.Name -ne 'electron.exe' -and $_.CommandLine.ToLower().Contains($needle)) -or
+        ($_.Name -eq 'electron.exe' -and $_.CommandLine.ToLower().Contains($rootNeedle) -and $_.CommandLine -notmatch '--type=')
+      )
+    }
 }
 
 # Brings an already-open app window to the front. Returns $false if there isn't one.
@@ -136,10 +149,10 @@ function Find-AppBrowser {
   return $null
 }
 
-# ---- Automatic updates from GitHub ---------------------------------------------
-# On launch the app pulls the latest version (fast-forward only) before the "rebuild if stale" check,
-# so a merged change on GitHub shows up the next time the shortcut is opened. Setup.cmd connects the
-# folder once. Turn it off with AUTO_UPDATE=0 in .env.local.
+# ---- Updates from GitHub ---------------------------------------------------------
+# The desktop app checks for updates itself and applies them only when asked (electron/updater.cjs);
+# these helpers are shared with launcher/apply-update.ps1 and Setup.cmd. Setup.cmd connects the folder
+# once. AUTO_UPDATE=0 in .env.local turns update checks off.
 $RepoUrl = 'https://github.com/ScreepsPog/steam-trend-desk.git'
 $UpdateFile = Join-Path $DataDir 'update.json'
 
@@ -161,62 +174,4 @@ function Save-UpdateState($State) {
   New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
   $json = $State | ConvertTo-Json -Depth 4
   [System.IO.File]::WriteAllText($UpdateFile, $json, (New-Object System.Text.UTF8Encoding $false))
-}
-
-# Pulls the latest version. Never overwrites local edits and never fails the launch:
-# whatever happens is logged and saved to .data\update.json for the app's footer.
-function Update-FromGit {
-  $state = [ordered]@{ checkedAt = (Get-Date).ToUniversalTime().ToString('o'); status = 'skipped'; message = ''; head = ''; changes = @() }
-  try {
-    if ((Get-EnvValue 'AUTO_UPDATE') -eq '0') { $state.message = 'Automatic updates are off (AUTO_UPDATE=0).'; return }
-    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { $state.message = 'Git is not installed. Run Setup.cmd to turn on automatic updates.'; return }
-    if (-not (Test-Path (Join-Path $Root '.git'))) { $state.message = 'This folder is not connected to GitHub yet. Run Setup.cmd to turn on automatic updates.'; return }
-
-    $state.head = (Invoke-Git @('rev-parse', '--short', 'HEAD')).Out
-    $dirty = Invoke-Git @('status', '--porcelain', '--untracked-files=no')
-    if ($dirty.Out) {
-      $state.message = 'Files in the app folder were changed on this PC, so the update was skipped to keep those edits. Commit or undo them to get updates again.'
-      return
-    }
-    $branch = Get-UpdateBranch
-    $fetch = Invoke-Git @('fetch', '--quiet', 'origin', $branch)
-    if ($fetch.Code -ne 0) { $state.status = 'failed'; $state.message = "Couldn't reach GitHub: $($fetch.Out)"; return }
-
-    $behind = (Invoke-Git @('rev-list', '--count', "HEAD..origin/$branch")).Out
-    if ($behind -eq '0') { $state.status = 'current'; $state.message = 'Up to date.'; return }
-
-    $before = (Invoke-Git @('rev-parse', 'HEAD')).Out
-    $merge = Invoke-Git @('merge', '--ff-only', '--quiet', "origin/$branch")
-    if ($merge.Code -ne 0) {
-      $state.status = 'failed'
-      $state.message = "This copy has commits that aren't on GitHub, so it can't update by itself: $($merge.Out)"
-      return
-    }
-    $changed = (Invoke-Git @('diff', '--name-only', $before, 'HEAD')).Out -split "`r?`n"
-    $state.changes = @((Invoke-Git @('log', '--format=%s', '-n', '12', "$before..HEAD")).Out -split "`r?`n" | Where-Object { $_ })
-    $state.head = (Invoke-Git @('rev-parse', '--short', 'HEAD')).Out
-    $state.status = 'updated'
-    $state.updatedAt = $state.checkedAt
-    $state.message = "Updated to the latest version ($behind new change$(if ($behind -ne '1') { 's' }))."
-
-    # New or changed packages: reinstall before the build check rebuilds the site.
-    if ($changed -contains 'package-lock.json' -or $changed -contains 'package.json') {
-      Write-Log 'launcher' 'Packages changed; running npm ci'
-      $p = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', "cd /d `"$Root`" && npm ci --no-fund --no-audit" -WindowStyle Hidden -Wait -PassThru
-      if ($p.ExitCode -ne 0) { throw "npm ci failed after the update (exit $($p.ExitCode))" }
-    }
-  } catch {
-    $state.status = 'failed'
-    $state.message = $_.Exception.Message
-  } finally {
-    # Keep the last successful update's time and list, so the footer can still say when it was.
-    if ($state.status -ne 'updated' -and (Test-Path $UpdateFile)) {
-      try {
-        $prev = Get-Content $UpdateFile -Raw | ConvertFrom-Json
-        if ($prev.updatedAt) { $state.updatedAt = $prev.updatedAt; $state.changes = @($prev.changes | Where-Object { $_ }) }
-      } catch {}
-    }
-    Save-UpdateState $state
-    Write-Log 'launcher' "Update check: $($state.status). $($state.message)"
-  }
 }

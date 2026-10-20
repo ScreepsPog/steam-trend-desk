@@ -6,8 +6,8 @@ import path from "node:path";
  * Shows a Windows notification (toast) through PowerShell's built-in WinRT access, so no
  * extra packages are needed. The toast is attributed to "Steam Trend Desk": its name and icon
  * are registered under HKCU\Software\Classes\AppUserModelId. Clicking it opens a
- * steamtrenddesk: link, registered under HKCU\Software\Classes\steamtrenddesk to run the
- * desktop launcher (launcher/open-app.ps1), which opens the app or focuses its window.
+ * steamtrenddesk: link, registered under HKCU\Software\Classes\steamtrenddesk to open the
+ * desktop app (electron/main.cjs; the older launcher/open-app.ps1 when it isn't installed).
  * Text is passed through environment variables and XML-escaped in PowerShell, never spliced
  * into the script. Does nothing on other platforms, and never throws.
  */
@@ -27,7 +27,13 @@ if (-not (Test-Path $cmdKey)) { New-Item -Path $cmdKey -Force | Out-Null }
 Set-Item -Path $proto -Value 'URL:Steam Trend Desk'
 Set-ItemProperty -Path $proto -Name 'URL Protocol' -Value ''
 $launcher = Join-Path $env:STD_ROOT 'launcher'
-Set-Item -Path $cmdKey -Value ('"' + (Join-Path $env:WINDIR 'System32\\wscript.exe') + '" "' + (Join-Path $launcher 'run-hidden.vbs') + '" "' + (Join-Path $launcher 'open-app.ps1') + '" "%1"')
+$electron = Join-Path $env:STD_ROOT 'node_modules\\electron\\dist\\electron.exe'
+if (Test-Path $electron) {
+  # The desktop app (same command it registers itself in electron/main.cjs).
+  Set-Item -Path $cmdKey -Value ('"' + $electron + '" "' + $env:STD_ROOT + '" "%1"')
+} else {
+  Set-Item -Path $cmdKey -Value ('"' + (Join-Path $env:WINDIR 'System32\\wscript.exe') + '" "' + (Join-Path $launcher 'run-hidden.vbs') + '" "' + (Join-Path $launcher 'open-app.ps1') + '" "%1"')
+}
 
 [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
 [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null
