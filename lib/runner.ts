@@ -33,7 +33,7 @@ export function releaseRunSlot() {
 
 export async function currentStatus(): Promise<RunStatus> {
   const s = await getStatus();
-  if (s.state === "running" && !isActive(s)) {
+  if (s.state === "running" && (!isActive(s) || (s.pid && s.pid !== process.pid))) {
     return { ...s, state: "failed", error: "The last run stopped without finishing (the server was probably closed mid-run)." };
   }
   return s;
@@ -41,7 +41,7 @@ export async function currentStatus(): Promise<RunStatus> {
 
 export async function markStarted(origin: "manual" | "scheduled") {
   const prev = await getStatus();
-  await setStatus({ state: "running", origin, startedAt: new Date().toISOString(), lastReportId: prev.lastReportId });
+  await setStatus({ state: "running", origin, startedAt: new Date().toISOString(), lastReportId: prev.lastReportId, pid: process.pid });
 }
 
 /** Runs the research and records the outcome in status.json. Never throws. Frees the run slot when done. */

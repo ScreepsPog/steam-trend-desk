@@ -323,11 +323,29 @@ function checkSoon() {
   updater.check().then((s) => log(`Update check: ${s.status}${s.behind ? ` (${s.behind} behind)` : ""}${s.message ? ` ${s.message}` : ""}`));
 }
 
-async function applyUpdate() {
+/** "Update when research finishes": waits for the run, then applies the update (the owner already asked for it). */
+async function waitThenApply() {
+  while (await researchRunning()) await sleep(15_000);
+  updater.patch({ queued: false });
+  const r = await applyUpdate();
+  if (!r.ok) updater.patch({ message: r.message });
+}
+
+async function applyUpdate(opts = {}) {
   const s = updater.get();
   if (s.status !== "available") return { ok: false, message: "There's no update to apply." };
   if (s.dirty) return { ok: false, message: "Files in the app folder were edited on this PC. Commit or undo those edits, then update." };
-  if (await researchRunning()) return { ok: false, message: "A research run is in progress. Update once it finishes." };
+  if (await researchRunning()) {
+    if (opts.whenFree) {
+      if (!s.queued) {
+        updater.patch({ queued: true });
+        log("Update queued until the research run finishes");
+        waitThenApply();
+      }
+      return { ok: true, queued: true };
+    }
+    return { ok: false, research: true, message: "Research is running right now. It takes about 3–8 minutes." };
+  }
   const changes = s.changes.map((c) => c.subject);
   log(`Applying update ${s.head} -> ${s.remote}`);
 
@@ -382,7 +400,7 @@ async function applyUpdate() {
 ipcMain.handle("desk:info", () => ({ version: app.getVersion(), platform: process.platform }));
 ipcMain.handle("desk:get-update", () => updater.get());
 ipcMain.handle("desk:check-update", () => updater.check());
-ipcMain.handle("desk:apply-update", () => applyUpdate());
+ipcMain.handle("desk:apply-update", (_e, opts) => applyUpdate({ whenFree: Boolean(opts && opts.whenFree) }));
 ipcMain.on("desk:theme", (_e, mode) => {
   if (win && process.platform !== "darwin" && (mode === "dark" || mode === "light")) {
     try {

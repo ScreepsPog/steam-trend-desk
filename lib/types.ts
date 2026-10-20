@@ -148,6 +148,9 @@ export interface RunStatus {
   finishedAt?: string;
   error?: string;
   lastReportId?: string;
+  /** Process id of the server running the research. Runs happen inside the server, so a "running"
+   * status written by a different server process is left over from one that was closed mid-run. */
+  pid?: number;
 }
 
 export interface LiveGame {

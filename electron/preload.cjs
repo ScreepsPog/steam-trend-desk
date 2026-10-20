@@ -6,7 +6,7 @@ contextBridge.exposeInMainWorld("desk", {
   info: () => ipcRenderer.invoke("desk:info"),
   getUpdate: () => ipcRenderer.invoke("desk:get-update"),
   checkUpdate: () => ipcRenderer.invoke("desk:check-update"),
-  applyUpdate: () => ipcRenderer.invoke("desk:apply-update"),
+  applyUpdate: (opts) => ipcRenderer.invoke("desk:apply-update", opts),
   onUpdate(fn) {
     const h = (_e, s) => fn(s);
     ipcRenderer.on("desk:update", h);

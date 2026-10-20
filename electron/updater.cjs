@@ -92,6 +92,8 @@ function createUpdater(root) {
   return {
     check,
     get: () => state,
+    /** Extra fields the window shows (e.g. queued: true while an update waits for a research run). */
+    patch: (p) => set(p),
     branch,
     onChange(fn) {
       listeners.add(fn);

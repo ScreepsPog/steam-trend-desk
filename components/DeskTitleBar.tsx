@@ -29,11 +29,13 @@ interface UpdateState {
   remote: string;
   checkedAt: string | null;
   message: string;
+  /** Waiting for a research run to finish, then updating by itself. */
+  queued?: boolean;
 }
 interface DeskApi {
   getUpdate(): Promise<UpdateState>;
   checkUpdate(): Promise<UpdateState>;
-  applyUpdate(): Promise<{ ok: boolean; message?: string }>;
+  applyUpdate(opts?: { whenFree?: boolean }): Promise<{ ok: boolean; message?: string; research?: boolean; queued?: boolean }>;
   onUpdate(fn: (s: UpdateState) => void): () => void;
   onOpenUpdate(fn: () => void): () => void;
   setTheme(mode: "dark" | "light"): void;
@@ -60,6 +62,8 @@ export default function DeskTitleBar() {
   const [open, setOpen] = useState(false);
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The last try found a research run in progress. */
+  const [researchBusy, setResearchBusy] = useState(false);
   const pathname = usePathname();
   const panelRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLButtonElement>(null);
@@ -120,17 +124,24 @@ export default function DeskTitleBar() {
     };
   }, [open]);
 
-  const apply = useCallback(async () => {
-    if (!desk) return;
-    setApplying(true);
-    setError(null);
-    const r = await desk.applyUpdate().catch((e: unknown) => ({ ok: false, message: e instanceof Error ? e.message : String(e) }));
-    // On success the app reloads or restarts by itself.
-    if (!r.ok) {
-      setApplying(false);
-      setError(r.message ?? "The update didn't finish.");
-    }
-  }, [desk]);
+  const apply = useCallback(
+    async (whenFree = false) => {
+      if (!desk) return;
+      setApplying(true);
+      setError(null);
+      const r: { ok: boolean; message?: string; research?: boolean; queued?: boolean } = await desk
+        .applyUpdate({ whenFree })
+        .catch((e: unknown) => ({ ok: false, message: e instanceof Error ? e.message : String(e) }));
+      // On success the app reloads or restarts by itself; a queued update waits for the research run.
+      if (r.queued) setApplying(false);
+      if (!r.ok) {
+        setApplying(false);
+        setResearchBusy(Boolean(r.research));
+        setError(r.message ?? "The update didn't finish.");
+      }
+    },
+    [desk],
+  );
 
   if (!desk) return null;
   const available = u?.status === "available";
@@ -163,7 +174,7 @@ export default function DeskTitleBar() {
             <svg viewBox="0 0 16 16" aria-hidden="true">
               <path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10" />
             </svg>
-            Update available
+            {u?.queued ? "Update queued" : "Update available"}
           </button>
         )}
       </div>
@@ -189,13 +200,23 @@ export default function DeskTitleBar() {
               {u.needsReinstall && !u.dirty && (
                 <p className="desk-note">This update changes the app&apos;s packages. The window closes for a minute or two while they reinstall, then reopens.</p>
               )}
-              {error && <p className="desk-note warn">{error}</p>}
+              {u.queued ? (
+                <p className="desk-note">The update starts by itself as soon as the research run finishes, then the app restarts.</p>
+              ) : (
+                error && <p className="desk-note warn">{error}</p>
+              )}
               <div className="desk-actions">
-                <button type="button" className="desk-btn-go" onClick={apply} disabled={applying || u.dirty}>
-                  {applying ? "Updating…" : "Update and restart"}
-                </button>
+                {u.queued ? null : researchBusy ? (
+                  <button type="button" className="desk-btn-go" onClick={() => apply(true)} disabled={applying}>
+                    Update when research finishes
+                  </button>
+                ) : (
+                  <button type="button" className="desk-btn-go" onClick={() => apply()} disabled={applying || u.dirty}>
+                    {applying ? "Updating…" : "Update and restart"}
+                  </button>
+                )}
                 <button type="button" className="desk-btn-later" onClick={() => setOpen(false)} disabled={applying}>
-                  Not now
+                  {u.queued ? "Close" : "Not now"}
                 </button>
               </div>
             </>

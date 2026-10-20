@@ -49,6 +49,17 @@ export default function UpdateButton({ initial, currentReportId }: { initial: St
     };
   }, [running, status.startedAt, poll]);
 
+  // Notice a run that started without this button: the 6 AM task, or the catch-up when the app opens.
+  useEffect(() => {
+    if (running) return;
+    const id = setInterval(async () => {
+      const res = await fetch("/api/research/status?light=1", { cache: "no-store" }).catch(() => null);
+      const next = res && res.ok ? ((await res.json()) as RunStatus) : null;
+      if (next?.state === "running") setStatus((s) => ({ ...s, ...next }));
+    }, 15000);
+    return () => clearInterval(id);
+  }, [running]);
+
   async function start() {
     setMessage(null);
     let passcode: string | undefined;
@@ -94,7 +105,7 @@ export default function UpdateButton({ initial, currentReportId }: { initial: St
       </button>
       <p className="update-note" role="status" aria-live="polite">
         {running
-          ? `${step}. Runs take about 3–8 minutes; you can close this window.`
+          ? `${status.origin === "scheduled" ? "Daily research started automatically. " : ""}${step}. Runs take about 3–8 minutes; you can close this window.`
           : message ??
             (status.claude?.ok === false
               ? "Claude Code needs to be signed in first (see the note below)."
