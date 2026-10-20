@@ -41,5 +41,6 @@ $now = (Get-Date).ToUniversalTime().ToString('o')
 Save-UpdateState ([ordered]@{ checkedAt = $now; status = 'updated'; message = "Updated to $head."; head = $head; updatedAt = $now; changes = $changes })
 Write-Log 'launcher' "Updated to $head (packages reinstalled)"
 
-$electron = Get-ElectronPath
-if ($electron) { Start-Process -FilePath $electron -ArgumentList "`"$Root`"" -WorkingDirectory $Root }
+# npm ci replaced the Electron folder: make Steam Trend Desk.exe again, then reopen the app.
+$desktopExe = Ensure-DesktopLauncher
+if ($desktopExe) { Start-Process -FilePath $desktopExe -WorkingDirectory $Root }

@@ -27,9 +27,12 @@ if (-not (Test-Path $cmdKey)) { New-Item -Path $cmdKey -Force | Out-Null }
 Set-Item -Path $proto -Value 'URL:Steam Trend Desk'
 Set-ItemProperty -Path $proto -Name 'URL Protocol' -Value ''
 $launcher = Join-Path $env:STD_ROOT 'launcher'
+$desktopExe = Join-Path $env:STD_ROOT 'node_modules\\electron\\dist\\Steam Trend Desk.exe'
 $electron = Join-Path $env:STD_ROOT 'node_modules\\electron\\dist\\electron.exe'
-if (Test-Path $electron) {
+if (Test-Path $desktopExe) {
   # The desktop app (same command it registers itself in electron/main.cjs).
+  Set-Item -Path $cmdKey -Value ('"' + $desktopExe + '" "%1"')
+} elseif (Test-Path $electron) {
   Set-Item -Path $cmdKey -Value ('"' + $electron + '" "' + $env:STD_ROOT + '" "%1"')
 } else {
   Set-Item -Path $cmdKey -Value ('"' + (Join-Path $env:WINDIR 'System32\\wscript.exe') + '" "' + (Join-Path $launcher 'run-hidden.vbs') + '" "' + (Join-Path $launcher 'open-app.ps1') + '" "%1"')

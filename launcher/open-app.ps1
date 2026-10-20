@@ -8,11 +8,12 @@ param([string]$Link = '')
 
 # The desktop app replaces this browser-window launcher once it is installed: hand over (with any link,
 # which the app checks itself) so older shortcuts keep working.
-$electron = Get-ElectronPath
-if ($electron) {
-  $eargs = @("`"$Root`"")
-  if ($Link) { $eargs += "`"$($Link.Replace('"', ''))`"" }
-  Start-Process -FilePath $electron -ArgumentList $eargs -WorkingDirectory $Root
+$desktopExe = Ensure-DesktopLauncher
+if ($desktopExe) {
+  # An older shortcut got us here: point the shortcuts at the app itself from now on.
+  try { $null = Set-AppShortcuts $desktopExe; Write-Log 'launcher' "Shortcuts now open $desktopExe" } catch { Write-Log 'launcher' "Couldn't update shortcuts: $($_.Exception.Message)" }
+  if ($Link) { Start-Process -FilePath $desktopExe -ArgumentList "`"$($Link.Replace('"', ''))`"" -WorkingDirectory $Root }
+  else { Start-Process -FilePath $desktopExe -WorkingDirectory $Root }
   return
 }
 

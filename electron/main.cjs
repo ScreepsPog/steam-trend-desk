@@ -379,7 +379,9 @@ ipcMain.on("desk:nav", (_e, dir) => {
 // ---- Start ----
 app.whenReady().then(async () => {
   // steamtrenddesk: links (from the app's own Windows notifications) open this app.
-  if (process.platform === "win32") app.setAsDefaultProtocolClient("steamtrenddesk", process.execPath, [ROOT]);
+  // Steam Trend Desk.exe knows its app (resources\app stub); plain electron.exe needs the folder as an argument.
+  const branded = !/^electron(\.exe)?$/i.test(path.basename(process.execPath));
+  if (process.platform === "win32") app.setAsDefaultProtocolClient("steamtrenddesk", process.execPath, branded ? [] : [ROOT]);
   createWindow();
   showLoading("Starting…");
   try {

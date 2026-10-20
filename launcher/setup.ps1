@@ -183,32 +183,19 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'npm install failed' }
   & npm.cmd run build
   if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+  # Electron's own download sometimes fails quietly during npm install; try it once more.
+  if (-not (Get-ElectronPath) -and (Test-Path 'node_modules\electron\install.js')) {
+    Write-Host 'Downloading the desktop app (Electron) again...'
+    & node.exe 'node_modules\electron\install.js'
+  }
 } finally { Pop-Location }
+$desktopExe = Ensure-DesktopLauncher
+if ($desktopExe) { Write-Host "Desktop app ready: $desktopExe" -ForegroundColor Green }
+else { Write-Host "The desktop app (Electron) didn't install, so the shortcut uses the older browser window. Check your connection and run Setup.cmd again." -ForegroundColor Yellow }
 
 # 6. Desktop + Start menu shortcuts --------------------------------------------
 Step 'Creating shortcuts'
-$shell = New-Object -ComObject WScript.Shell
-$targets = @(
-  (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Steam Trend Desk.lnk'),
-  (Join-Path ([Environment]::GetFolderPath('Programs')) 'Steam Trend Desk.lnk')
-)
-# The shortcut opens the desktop app (Electron); the old browser-window launcher is the fallback.
-$electron = Get-ElectronPath
-foreach ($lnkPath in $targets) {
-  $lnk = $shell.CreateShortcut($lnkPath)
-  if ($electron) {
-    $lnk.TargetPath = $electron
-    $lnk.Arguments = "`"$Root`""
-  } else {
-    $lnk.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'
-    $lnk.Arguments = "`"$Root\launcher\run-hidden.vbs`" `"$Root\launcher\open-app.ps1`""
-  }
-  $lnk.WorkingDirectory = $Root
-  $lnk.IconLocation = "$Root\launcher\app.ico,0"
-  $lnk.Description = 'Steam trends for indie developers'
-  $lnk.Save()
-  Write-Host "Created $lnkPath"
-}
+foreach ($lnkPath in (Set-AppShortcuts $desktopExe)) { Write-Host "Created $lnkPath" }
 
 # 7. Daily research at 6 AM ------------------------------------------------------
 Step 'Scheduling the daily research run (6:00 AM)'
@@ -229,6 +216,6 @@ try {
 Step 'All set'
 Write-Host 'Double-click "Steam Trend Desk" on your desktop to open it.' -ForegroundColor Green
 if ((Read-Host 'Open it now? (Y/n)') -notmatch '^[nN]') {
-  if ($electron) { Start-Process -FilePath $electron -ArgumentList "`"$Root`"" -WorkingDirectory $Root }
+  if ($desktopExe) { Start-Process -FilePath $desktopExe -WorkingDirectory $Root }
   else { Start-Process -FilePath (Join-Path $env:WINDIR 'System32\wscript.exe') -ArgumentList "`"$Root\launcher\run-hidden.vbs`" `"$Root\launcher\open-app.ps1`"" }
 }
