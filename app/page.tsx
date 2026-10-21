@@ -87,6 +87,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
         </div>
         <div className="controls">
           <Link className="nav-link" href="/idea">Check my idea →</Link>
+          <Link className="nav-link" href="/launch">Launch plan</Link>
           <UpdateButton
             initial={{ ...status, claude, passcodeRequired: Boolean(process.env.UPDATE_PASSCODE) }}
             currentReportId={latest.id}

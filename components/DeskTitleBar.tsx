@@ -54,6 +54,7 @@ const TABS = [
   { href: "/", label: "Report" },
   { href: "/trends", label: "Trends" },
   { href: "/idea", label: "Check my idea" },
+  { href: "/launch", label: "Launch plan" },
 ];
 
 export default function DeskTitleBar() {
