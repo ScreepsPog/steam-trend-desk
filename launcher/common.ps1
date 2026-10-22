@@ -151,8 +151,9 @@ function Close-AppWindow {
 
 function Test-RunActive {
   try {
-    $s = Invoke-RestMethod -Uri "$Url/api/research/status" -TimeoutSec 5
-    return ($s.state -eq 'running')
+    $s = Invoke-RestMethod -Uri "$Url/api/research/status?light=1" -TimeoutSec 5
+    # A weekly review being written counts as busy too (it starts by itself after the 7th daily report).
+    return ($s.state -eq 'running' -or $s.weekly -eq $true)
   } catch { return $false }
 }
 

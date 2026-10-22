@@ -7,7 +7,7 @@ import { hostOf } from "@/lib/format";
 import { steamdbApp } from "@/lib/steam";
 import { getWatchlist } from "@/lib/watchlist";
 import { getWeek, isWeekId, listWeeks, prevWeek, thisWeek, weekEnd } from "@/lib/weekly";
-import { getReview, MIN_DAYS, planCheckins, reviewBusy, watchMoves, type WeeklyResult } from "@/lib/weekly-review";
+import { FULL_WEEK, getReview, MIN_DAYS, planCheckins, reviewBusy, watchMoves, type WeeklyResult } from "@/lib/weekly-review";
 import "../launch/launch.css";
 import "./weekly.css";
 
@@ -105,9 +105,9 @@ export default async function WeeklyPage({ searchParams }: { searchParams: Promi
             </p>
           ) : (
             <p className="muted">
-              {inProgress
-                ? "This week is still running. The review is written on Monday morning, or you can write one for the week so far."
-                : "No written review for this week yet. It's written on Monday morning after the daily report; you can write it now."}
+              {stats.days.length >= FULL_WEEK
+                ? "All 7 daily reports are in. The review is written automatically after the daily report; you can also write it now."
+                : `${stats.days.length} of 7 daily reports so far. The review is written automatically once all 7 are in${inProgress ? "" : " (this week has fewer, so it won't be)"}; you can write one now from what there is.`}
             </p>
           )}
           {stats.days.length >= MIN_DAYS && (

@@ -1,15 +1,15 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import { checkClaude } from "@/lib/claude";
 import { isWeekId, getWeek } from "@/lib/weekly";
-import { claimReview, getReview, lastCompletedWeek, MIN_DAYS, reviewBusy, runReview } from "@/lib/weekly-review";
+import { autoReview, claimReview, getReview, MIN_DAYS, reviewBusy, runReview } from "@/lib/weekly-review";
 
 export const dynamic = "force-dynamic";
 
 /**
  * GET ?week=… — that week's review (the page polls it while it's written).
- * GET ?run=1 with `Authorization: Bearer $CRON_SECRET` — the scheduled Monday review: writes last
- * week's review if it's missing and the week has enough daily reports. Waits for it to finish
- * (launcher/daily-run.ps1 and the desktop app's catch-up call this after the daily run).
+ * GET ?run=1 with `Authorization: Bearer $CRON_SECRET` — writes the review for any recent week that has
+ * all 7 daily reports and no review yet (the same check runs by itself after every daily report), and
+ * waits until a review being written is finished, so launcher/daily-run.ps1 doesn't stop the server under it.
  */
 export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams;
@@ -20,15 +20,15 @@ export async function GET(req: NextRequest) {
   }
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const week = lastCompletedWeek();
-  const existing = await getReview(week);
-  if (existing && existing.state !== "failed") return NextResponse.json({ ok: true, skipped: `Review for ${week} is ${existing.state}` });
-  if ((await getWeek(week)).days.length < MIN_DAYS) return NextResponse.json({ ok: true, skipped: `Not enough daily reports for ${week}` });
-  const claude = await checkClaude(true);
-  if (!claude.ok) return NextResponse.json({ ok: false, error: claude.message }, { status: 503 });
-  if (!claimReview()) return NextResponse.json({ ok: true, skipped: "A review is already being written" });
-  await runReview(week);
-  return NextResponse.json({ ok: true, week, review: (await getReview(week))?.state });
+  let started: string | null = null;
+  if (!reviewBusy()) {
+    const claude = await checkClaude(true);
+    if (!claude.ok) return NextResponse.json({ ok: false, error: claude.message }, { status: 503 });
+    started = await autoReview();
+  }
+  const until = Date.now() + 18 * 60_000;
+  while (reviewBusy() && Date.now() < until) await new Promise((r) => setTimeout(r, 5000));
+  return NextResponse.json({ ok: true, started, review: started ? (await getReview(started))?.state : undefined });
 }
 
 /** POST { week } — write (or rewrite) a week's review now. Same optional passcode as the Update button. */

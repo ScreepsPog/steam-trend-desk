@@ -20,8 +20,10 @@ const MODEL = process.env.RESEARCH_MODEL || "sonnet";
 const DIR = path.join(process.cwd(), ".data", "weekly");
 const TIMEOUT_MS = 15 * 60_000;
 const STALE_MS = 18 * 60_000;
-/** A week needs this many daily reports before it gets a review. */
+/** A week needs this many daily reports before a review can be written on request. */
 export const MIN_DAYS = 3;
+/** A week with this many daily reports gets its review written automatically. */
+export const FULL_WEEK = 7;
 
 export const EVENT_KINDS = { "next-fest": "Next Fest", sale: "Steam sale", festival: "Festival", showcase: "Showcase", other: "Event" } as const;
 type EventKind = keyof typeof EVENT_KINDS;
@@ -156,6 +158,26 @@ export async function latestReview(): Promise<WeeklyReview | null> {
 
 /** The most recent finished week (last Monday's week). */
 export const lastCompletedWeek = () => prevWeek(thisWeek());
+
+/**
+ * Called after every daily report: writes the review for this week or last week once that week
+ * has all FULL_WEEK daily reports and no review yet (a failed one is retried). Weeks with fewer
+ * reports are left to the "Write the review" button. Returns the week it started, or null.
+ * Runs in the background; reviewBusy() is true until it finishes.
+ */
+export async function autoReview(): Promise<string | null> {
+  if (busy) return null;
+  for (const week of [thisWeek(), lastCompletedWeek()]) {
+    const existing = await getReview(week);
+    if (existing && existing.state !== "failed") continue;
+    if ((await getWeek(week)).days.length < FULL_WEEK) continue;
+    if (!claimReview()) return null;
+    console.log(`[weekly] all ${FULL_WEEK} daily reports are in for ${week}; writing the review`);
+    void runReview(week);
+    return week;
+  }
+  return null;
+}
 
 // ---- Research ----
 const SYSTEM = `You are a games-industry analyst writing a WEEKLY review of Steam/PC for a solo or small indie developer (Unreal Engine). The daily reports compare day to day; your job is the week-to-week picture: what actually moved over seven days, backed by the app's measured numbers, and what it means for this developer's ideas and launch plans.

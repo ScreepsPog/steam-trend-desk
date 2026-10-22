@@ -189,8 +189,10 @@ function portOpen() {
 async function researchRunning() {
   if (!serverReady) return false;
   try {
-    const res = await fetch(`${BASE}/api/research/status`, { signal: AbortSignal.timeout(5000) });
-    return (await res.json()).state === "running";
+    // A weekly review being written counts too (it starts by itself after the 7th daily report).
+    const res = await fetch(`${BASE}/api/research/status?light=1`, { signal: AbortSignal.timeout(5000) });
+    const s = await res.json();
+    return s.state === "running" || s.weekly === true;
   } catch {
     return false;
   }
@@ -432,7 +434,7 @@ app.whenReady().then(async () => {
   const secret = readEnv(ROOT, "CRON_SECRET");
   if (secret) {
     const auth = { Authorization: `Bearer ${secret}` };
-    // Then last week's review if it's missing (it reads the week's daily reports, so it waits for the daily run).
+    // Then any full week still missing its review (it reads the week's daily reports, so it waits for the daily run).
     fetch(`${BASE}/api/research?ifOlderThanHours=20`, { headers: auth, signal: AbortSignal.timeout(25 * 60_000) })
       .catch(() => {})
       .then(() => fetch(`${BASE}/api/weekly?run=1`, { headers: auth, signal: AbortSignal.timeout(20 * 60_000) }))

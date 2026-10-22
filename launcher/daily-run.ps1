@@ -14,7 +14,7 @@ try {
   $res = Invoke-RestMethod -Uri "$Url/api/research" -Headers @{ Authorization = "Bearer $secret" } -TimeoutSec 1500
   Write-Log 'daily' ("Done: " + ($res | ConvertTo-Json -Compress))
 
-  # Mondays (or whenever last week's review is missing): the weekly review, after the daily report.
+  # A week with all 7 daily reports gets its review right after the daily one; this waits for it to finish.
   $week = Invoke-RestMethod -Uri "$Url/api/weekly?run=1" -Headers @{ Authorization = "Bearer $secret" } -TimeoutSec 1200
   Write-Log 'daily' ("Weekly: " + ($week | ConvertTo-Json -Compress))
 } catch {
