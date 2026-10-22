@@ -146,7 +146,7 @@ export default function DeskTitleBar() {
 
   if (!desk) return null;
   const available = u?.status === "available";
-  const active = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  const active = (href: string) => (href === "/" ? pathname === "/" || pathname.startsWith("/weekly") : pathname.startsWith(href));
 
   return (
     <header className={scrolled ? "desk-bar scrolled" : "desk-bar"}>

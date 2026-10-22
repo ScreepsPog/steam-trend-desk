@@ -20,6 +20,11 @@ import { getTrends } from "@/lib/trends";
 import { reportSummary } from "@/lib/summary";
 import { getAppUpdate } from "@/lib/app-update";
 import { CheckForUpdates } from "@/components/DeskTitleBar";
+import EventsStrip from "@/components/EventsStrip";
+import { ReportSwitch } from "@/components/WeeklyParts";
+import { getWatchlist } from "@/lib/watchlist";
+import { latestReview } from "@/lib/weekly-review";
+import "./weekly/weekly.css";
 import { getMeasured, MIN_APPS } from "@/lib/measured";
 
 export const dynamic = "force-dynamic";
@@ -57,7 +62,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
     ...chart.games.slice(0, 15).map((g) => g.appid ?? 0),
     ...(report.categories ?? []).flatMap((c) => (c.examples ?? []).map((e) => e.appid ?? 0)),
   ]);
-  const update = await getAppUpdate();
+  const [update, weekly, watch] = await Promise.all([getAppUpdate(), latestReview(), getWatchlist()]);
+  const watchedCats = watch.filter((w) => w.type === "category").map((w) => w.key);
   const freshUpdate = update?.updatedAt && Date.now() - new Date(update.updatedAt).getTime() < 24 * 3_600_000 ? update : null;
   // Valve review pace per category from saved snapshots up to this report (no Claude call).
   const measured = report.categories?.length ? await getMeasured(report.categories, report.generatedAt).catch(() => null) : null;
@@ -86,6 +92,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
           </div>
         </div>
         <div className="controls">
+          <ReportSwitch active="daily" />
           <Link className="nav-link" href="/idea">Check my idea →</Link>
           <Link className="nav-link" href="/launch">Launch plan</Link>
           <UpdateButton
@@ -187,6 +194,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
         </div>
       </section>
 
+      {weekly?.result && weekly.result.events.length > 0 && (
+        <section className="panel" id="upcoming">
+          <div className="lp-head">
+            <h2>Coming up on Steam</h2>
+            <Link href={`/weekly?week=${weekly.week}#events`} className="small-note">
+              From the weekly review
+            </Link>
+          </div>
+          <EventsStrip events={weekly.result.events} />
+        </section>
+      )}
+
       <Changes notes={report.whatChanged ?? []} cmp={cmp} />
 
       {report.categories && report.categories.length > 0 && (
@@ -200,7 +219,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
               median of that pool. The pool already leans toward hits, so compare tags with each other; agreement is only called with {MIN_APPS}+ releases.
             </p>
           )}
-          <CategoryBoard categories={report.categories} sources={sources} art={art} measured={measured?.byCategory} />
+          <CategoryBoard categories={report.categories} sources={sources} art={art} measured={measured?.byCategory} watched={watchedCats} />
         </section>
       )}
 

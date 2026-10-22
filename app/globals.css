@@ -770,3 +770,27 @@ html[data-desk] .masthead > .nav-link, html[data-desk] .controls > .nav-link { d
 @media (max-width: 760px) { .desk-tabs a { padding: 0 8px; } }
 /* Anchors land below the fixed title bar too. */
 html[data-desk] { scroll-padding-top: var(--desk-h); }
+
+/* Scrollbars: a slim thumb in the page's own ink on a clear track, so they sit in the theme instead of
+   Windows' grey. ::-webkit-scrollbar (Chromium/Electron) gives the rounded, inset thumb; Firefox gets the
+   standard properties. The 3px transparent border insets the thumb from the window edge. */
+:root { --sb-thumb: color-mix(in srgb, var(--muted) 45%, transparent); --sb-thumb-hover: color-mix(in srgb, var(--accent) 55%, var(--muted)); }
+@supports not selector(::-webkit-scrollbar) {
+  html { scrollbar-color: var(--sb-thumb) transparent; scrollbar-width: thin; }
+}
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--sb-thumb); border: 3px solid transparent; border-radius: 99px; background-clip: padding-box; min-height: 40px; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--sb-thumb-hover); }
+::-webkit-scrollbar-thumb:active { background-color: var(--accent); }
+::-webkit-scrollbar-corner { background: transparent; }
+
+/* Follow star (components/WatchStar.tsx) */
+.watch-star { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 3px; background: none; color: var(--muted); cursor: pointer; vertical-align: middle; }
+.watch-star svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+.watch-star:hover { color: var(--accent-2); background: color-mix(in srgb, var(--accent-2) 12%, transparent); }
+.watch-star.on { color: var(--accent-2); }
+.watch-star.on svg { fill: currentColor; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.cat-head-end { display: inline-flex; align-items: center; gap: 4px; }
+.lp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }

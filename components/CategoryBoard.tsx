@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { TagMeasure } from "@/lib/measured";
 import MeasuredStrip, { fmtPace } from "./MeasuredStrip";
+import WatchStar from "./WatchStar";
 import type { Category, Source, Verdict } from "@/lib/types";
 import Cite from "./Cite";
 import Hl from "./Hl";
@@ -27,12 +28,15 @@ export default function CategoryBoard({
   sources,
   art = {},
   measured = {},
+  watched = [],
 }: {
   categories: Category[];
   sources: Source[];
   art?: Art;
   /** From getMeasured(): Valve review-pace numbers per category; null when no Steam tag matched. */
   measured?: Record<string, TagMeasure | null>;
+  /** Lower-cased names of categories the owner follows (weekly review). */
+  watched?: string[];
 }) {
   const [filter, setFilter] = useState<Verdict | "all">("all");
   // On a phone each card's details fold away; this tracks the ones opened.
@@ -96,7 +100,10 @@ export default function CategoryBoard({
                   </span>
                 )}
               </span>
-              {c.trend && <span className={`trend t-${c.trend}`}>{TREND[c.trend]}</span>}
+              <span className="cat-head-end">
+                {c.trend && <span className={`trend t-${c.trend}`}>{TREND[c.trend]}</span>}
+                <WatchStar type="category" label={c.name} watched={watched.includes(c.name.trim().toLowerCase())} />
+              </span>
             </header>
             <h3>{c.name}</h3>
             <p className="cat-pitch">

@@ -13,6 +13,10 @@ try {
   Write-Log 'daily' 'Starting daily research'
   $res = Invoke-RestMethod -Uri "$Url/api/research" -Headers @{ Authorization = "Bearer $secret" } -TimeoutSec 1500
   Write-Log 'daily' ("Done: " + ($res | ConvertTo-Json -Compress))
+
+  # Mondays (or whenever last week's review is missing): the weekly review, after the daily report.
+  $week = Invoke-RestMethod -Uri "$Url/api/weekly?run=1" -Headers @{ Authorization = "Bearer $secret" } -TimeoutSec 1200
+  Write-Log 'daily' ("Weekly: " + ($week | ConvertTo-Json -Compress))
 } catch {
   Write-Log 'daily' "ERROR: $($_.Exception.Message)"
 } finally {

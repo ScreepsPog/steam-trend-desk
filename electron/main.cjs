@@ -431,7 +431,12 @@ app.whenReady().then(async () => {
   // Catch-up: if the PC was off at 6 AM, start today's research now (skips itself if the report is fresh).
   const secret = readEnv(ROOT, "CRON_SECRET");
   if (secret) {
-    fetch(`${BASE}/api/research?ifOlderThanHours=20`, { headers: { Authorization: `Bearer ${secret}` }, signal: AbortSignal.timeout(25 * 60_000) }).catch(() => {});
+    const auth = { Authorization: `Bearer ${secret}` };
+    // Then last week's review if it's missing (it reads the week's daily reports, so it waits for the daily run).
+    fetch(`${BASE}/api/research?ifOlderThanHours=20`, { headers: auth, signal: AbortSignal.timeout(25 * 60_000) })
+      .catch(() => {})
+      .then(() => fetch(`${BASE}/api/weekly?run=1`, { headers: auth, signal: AbortSignal.timeout(20 * 60_000) }))
+      .catch(() => {});
   }
   setTimeout(checkSoon, 15_000);
   setInterval(checkSoon, CHECK_EVERY_MS);
