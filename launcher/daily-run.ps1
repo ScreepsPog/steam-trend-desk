@@ -14,8 +14,9 @@ try {
   $res = Invoke-RestMethod -Uri "$Url/api/research" -Headers @{ Authorization = "Bearer $secret" } -TimeoutSec 1500
   Write-Log 'daily' ("Done: " + ($res | ConvertTo-Json -Compress))
 
-  # A week with all 7 daily reports gets its review right after the daily one; this waits for it to finish.
-  $week = Invoke-RestMethod -Uri "$Url/api/weekly?run=1" -Headers @{ Authorization = "Bearer $secret" } -TimeoutSec 1200
+  # What follows the daily report (idea of the day, the weekly review once all 7 daily reports are in,
+  # the ideas of the week); this waits for it all to finish so the server isn't stopped under it.
+  $week = Invoke-RestMethod -Uri "$Url/api/weekly?run=1" -Headers @{ Authorization = "Bearer $secret" } -TimeoutSec 3600
   Write-Log 'daily' ("Weekly: " + ($week | ConvertTo-Json -Compress))
 } catch {
   Write-Log 'daily' "ERROR: $($_.Exception.Message)"

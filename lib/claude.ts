@@ -177,6 +177,8 @@ export async function runClaudeResearch(opts: {
   schema: object;
   model: string;
   timeoutMs?: number;
+  /** Agent turns allowed (each search or fetch is one); default 60. */
+  maxTurns?: number;
 }): Promise<{ data: unknown; turns?: number; durationMs?: number }> {
   const ready = await checkClaude(true);
   if (!ready.ok) throw new Error(ready.message ?? "Claude Code isn't ready");
@@ -204,7 +206,7 @@ export async function runClaudeResearch(opts: {
     "--strict-mcp-config",
     "--disable-slash-commands",
     "--no-session-persistence",
-    "--max-turns", "60",
+    "--max-turns", String(opts.maxTurns ?? 60),
     "--append-system-prompt-file", systemFile,
   ];
   if (useSchemaFlag) args.push("--json-schema", schemaJson);

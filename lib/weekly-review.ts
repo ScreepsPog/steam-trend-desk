@@ -162,8 +162,8 @@ export const lastCompletedWeek = () => prevWeek(thisWeek());
 /**
  * Called after every daily report: writes the review for this week or last week once that week
  * has all FULL_WEEK daily reports and no review yet (a failed one is retried). Weeks with fewer
- * reports are left to the "Write the review" button. Returns the week it started, or null.
- * Runs in the background; reviewBusy() is true until it finishes.
+ * reports are left to the "Write the review" button. Resolves when the review is written, with
+ * the week, or null when none was due. reviewBusy() is true meanwhile.
  */
 export async function autoReview(): Promise<string | null> {
   if (busy) return null;
@@ -173,7 +173,7 @@ export async function autoReview(): Promise<string | null> {
     if ((await getWeek(week)).days.length < FULL_WEEK) continue;
     if (!claimReview()) return null;
     console.log(`[weekly] all ${FULL_WEEK} daily reports are in for ${week}; writing the review`);
-    void runReview(week);
+    await runReview(week);
     return week;
   }
   return null;

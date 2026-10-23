@@ -7,6 +7,7 @@ import { checkClaude } from "@/lib/claude";
 import { fmtDate, fmtInt, hostOf, relative, shortDay } from "@/lib/format";
 import { getIdea, ideaTitle, listIdeas, type IdeaCheck } from "@/lib/idea";
 import { getComparables, type Comparables } from "@/lib/measured";
+import { getPitch } from "@/lib/pitch";
 import { steamdbApp, steamdbSearch, steamStore } from "@/lib/steam";
 import type { Verdict } from "@/lib/types";
 import "./idea.css";
@@ -156,8 +157,28 @@ function Result({ check, comparables }: { check: IdeaCheck; comparables?: Compar
   );
 }
 
-export default async function IdeaPage({ searchParams }: { searchParams: Promise<{ id?: string; edit?: string }> }) {
-  const { id, edit } = await searchParams;
+/** A generated game idea (app/ideas), as the form's fields: `<pitch id>.<idea index>`. */
+async function fromPitch(ref?: string): Promise<IdeaPrefill | undefined> {
+  const m = ref ? /^(.+)\.(\d+)$/.exec(ref) : null;
+  if (!m) return undefined;
+  const p = await getPitch(m[1]);
+  const i = p?.result?.ideas[Number(m[2])];
+  if (!i) return undefined;
+  const text = `${i.hook} ${i.pitch} Twist: ${i.twist}${i.loop.length ? ` Core loop: ${i.loop.join(" → ")}.` : ""}`;
+  return {
+    from: ref!,
+    name: i.title,
+    pitch: text.slice(0, 2000),
+    genre: [i.base.category, ...i.base.tags].join(", ").slice(0, 200),
+    engine: "Unreal Engine 5",
+    team: "Solo",
+    timeline: i.scope.months ? `${i.scope.months} months`.slice(0, 100) : "",
+    price: i.price.slice(0, 50),
+  };
+}
+
+export default async function IdeaPage({ searchParams }: { searchParams: Promise<{ id?: string; edit?: string; pitch?: string }> }) {
+  const { id, edit, pitch } = await searchParams;
   const [checks, claude] = await Promise.all([listIdeas(), checkClaude()]);
   const running = checks.find((c) => c.state === "running");
   const selected = (id && (await getIdea(id))) || checks.find((c) => c.state !== "running") || null;
@@ -166,7 +187,7 @@ export default async function IdeaPage({ searchParams }: { searchParams: Promise
     selected?.state === "done"
       ? await getComparables({ ...selected.input, steamTags: selected.result?.steamTags }, selected.finishedAt ?? selected.createdAt).catch(() => null)
       : null;
-  const prefill: IdeaPrefill | undefined = source ? { from: source.id, name: source.name ?? "", ...source.input } : undefined;
+  const prefill: IdeaPrefill | undefined = source ? { from: source.id, name: source.name ?? "", ...source.input } : await fromPitch(pitch);
 
   return (
     <main>

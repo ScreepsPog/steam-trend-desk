@@ -50,8 +50,9 @@ export async function executeRun(origin: "manual" | "scheduled") {
   try {
     const report = await runResearch(origin);
     await saveReport(report);
-    // A full week of daily reports gets its weekly review straight away (background; never fails the run).
-    import("./weekly-review").then((m) => m.autoReview()).catch((e) => console.error("[weekly] auto review:", e));
+    // Then, in the background (never fails the run): the idea of the day, the weekly review once the
+    // week has all 7 daily reports, and the ideas of the week (lib/followups.ts).
+    import("./followups").then((m) => m.runFollowups()).catch((e) => console.error("[followups]", e));
     await setStatus({ state: "idle", origin, startedAt, finishedAt: new Date().toISOString(), lastReportId: report.id });
     notify("New Steam report ready", firstSentence(report.headline));
     return report;

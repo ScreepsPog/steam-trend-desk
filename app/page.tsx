@@ -25,6 +25,9 @@ import { ReportSwitch } from "@/components/WeeklyParts";
 import { getWatchlist } from "@/lib/watchlist";
 import { latestReview } from "@/lib/weekly-review";
 import "./weekly/weekly.css";
+import "./ideas/ideas.css";
+import { ScoreBar } from "@/components/IdeaCard";
+import { listPitches } from "@/lib/pitch";
 import { getMeasured, MIN_APPS } from "@/lib/measured";
 
 export const dynamic = "force-dynamic";
@@ -62,7 +65,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
     ...chart.games.slice(0, 15).map((g) => g.appid ?? 0),
     ...(report.categories ?? []).flatMap((c) => (c.examples ?? []).map((e) => e.appid ?? 0)),
   ]);
-  const [update, weekly, watch] = await Promise.all([getAppUpdate(), latestReview(), getWatchlist()]);
+  const [update, weekly, watch, dailies] = await Promise.all([getAppUpdate(), latestReview(), getWatchlist(), listPitches("daily", 3)]);
+  const ideaToday = dailies.find((p) => p.state === "done" && p.result?.ideas.length);
+  const idea = ideaToday?.result?.ideas[0];
   const watchedCats = watch.filter((w) => w.type === "category").map((w) => w.key);
   const freshUpdate = update?.updatedAt && Date.now() - new Date(update.updatedAt).getTime() < 24 * 3_600_000 ? update : null;
   // Valve review pace per category from saved snapshots up to this report (no Claude call).
@@ -94,6 +99,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
         <div className="controls">
           <ReportSwitch active="daily" />
           <Link className="nav-link" href="/idea">Check my idea →</Link>
+          <Link className="nav-link" href="/ideas">Game ideas</Link>
           <Link className="nav-link" href="/launch">Launch plan</Link>
           <UpdateButton
             initial={{ ...status, claude, passcodeRequired: Boolean(process.env.UPDATE_PASSCODE) }}
@@ -193,6 +199,23 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
           <Glance report={report} />
         </div>
       </section>
+
+      {idea && ideaToday && (
+        <section className="panel gi-teaser" id="idea">
+          <div>
+            <p className="eyebrow">Idea of the day · {new Date(Date.parse(`${ideaToday.date}T12:00:00Z`)).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}</p>
+            <h2>{idea.title}</h2>
+            <p className="gi-hook">{idea.hook}</p>
+            <Link href={`/ideas?id=${ideaToday.id}`} className="small-note">
+              The twist, the loop and where it could go →
+            </Link>
+          </div>
+          <div className="gi-teaser-scores">
+            <ScoreBar label="Originality" score={idea.originality.score} />
+            <ScoreBar label="Chance of success" score={idea.success.score} />
+          </div>
+        </section>
+      )}
 
       {weekly?.result && weekly.result.events.length > 0 && (
         <section className="panel" id="upcoming">

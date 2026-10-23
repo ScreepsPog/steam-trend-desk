@@ -53,6 +53,7 @@ const OPEN_EVENT = "desk:open-update-panel";
 const TABS = [
   { href: "/", label: "Report" },
   { href: "/trends", label: "Trends" },
+  { href: "/ideas", label: "Game ideas" },
   { href: "/idea", label: "Check my idea" },
   { href: "/launch", label: "Launch plan" },
 ];
@@ -146,7 +147,7 @@ export default function DeskTitleBar() {
 
   if (!desk) return null;
   const available = u?.status === "available";
-  const active = (href: string) => (href === "/" ? pathname === "/" || pathname.startsWith("/weekly") : pathname.startsWith(href));
+  const active = (href: string) => (href === "/" ? pathname === "/" || pathname.startsWith("/weekly") : pathname === href || pathname.startsWith(`${href}/`));
 
   return (
     <header className={scrolled ? "desk-bar scrolled" : "desk-bar"}>
