@@ -51,6 +51,8 @@ A local Next.js 16 / React 19 app that tells an indie developer which kinds of P
 
 - Testing in a cloud session: the container's `claude` CLI may be signed in, so anything that reaches `runClaudeResearch` runs real research on the owner's account. Start test servers with `CLAUDE_PATH=/nonexistent` and don't call research functions from test scripts.
 
+- Security updates (owner's standing rule): apply them whenever available without asking (`npm audit`, Next.js/React patch releases, Electron patch releases within the pinned major), then prove the app still works: typecheck, build, every page and the desktop app (Electron under `xvfb-run`). Major-version upgrades aren't security updates; propose those separately. A lockfile change makes the PC update through `apply-update.ps1` (`npm ci`, rebuild, re-stamp the exe).
+
 - Research output is untrusted web content: never render it as HTML; validate indexes and app ids in `normalize()`.
 - Never invent numbers, app ids or URLs in seed data. Source indexes are 0-based into `report.sources`.
 - Prefer SteamDB (steamdb.info) links for anything that is Steam data. Don't scrape SteamDB from the app; it asks people not to. Live numbers come from Valve's API.
