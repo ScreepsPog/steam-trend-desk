@@ -4,7 +4,7 @@
 // started here with the system Node.js, so research keeps running through Claude Code on the
 // owner's subscription exactly as before. Updates come from the GitHub repo, only when the owner
 // clicks "Update and restart" (electron/updater.cjs).
-const { app, BrowserWindow, ipcMain, Notification, nativeTheme, shell } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, Notification, nativeTheme, shell } = require("electron");
 const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const net = require("node:net");
@@ -333,6 +333,86 @@ async function waitThenApply() {
   if (!r.ok) updater.patch({ message: r.message });
 }
 
+// ---- Updates that reinstall packages: handed to a console window (launcher/apply-update.ps1) ----
+const HANDOFF_FILE = path.join(DATA, "update-handoff.json");
+const psQuote = (s) => `'${String(s).replace(/'/g, "''")}'`;
+
+/**
+ * Opens apply-update.ps1 in its own visible console window. A detached child of this app gets no console
+ * on Windows (DETACHED_PROCESS), so the window is opened by a short hidden PowerShell with Start-Process,
+ * which gives it one. Resolves once that window has been started (or with the reason it couldn't be).
+ */
+function openUpdateWindow(s) {
+  const script = path.join(ROOT, "launcher", "apply-update.ps1");
+  try {
+    fs.mkdirSync(DATA, { recursive: true });
+    fs.writeFileSync(HANDOFF_FILE, JSON.stringify({ at: new Date().toISOString(), from: s.head, to: s.remote }));
+  } catch {}
+  const argLine = `-NoProfile -ExecutionPolicy Bypass -File "${script}" -WaitPid ${process.pid}`;
+  const command = `$ErrorActionPreference = 'Stop'; Start-Process -FilePath 'powershell.exe' -WorkingDirectory ${psQuote(ROOT)} -ArgumentList ${psQuote(argLine)}`;
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (r) => {
+      if (done) return;
+      done = true;
+      if (!r.ok) fs.rmSync(HANDOFF_FILE, { force: true });
+      log(r.ok ? "Update window opened" : `Couldn't open the update window: ${r.message}`);
+      resolve(r);
+    };
+    const failed = 'Couldn\'t open the update window. Close the app and double-click "Update.cmd" in the app folder instead.';
+    let child;
+    try {
+      child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", Buffer.from(command, "utf16le").toString("base64")], {
+        cwd: ROOT,
+        detached: true, // not tied to this app, so the window survives it quitting
+        windowsHide: true,
+        stdio: "ignore",
+      });
+    } catch (err) {
+      return finish({ ok: false, message: `${failed} (${err.message})` });
+    }
+    child.on("error", (err) => finish({ ok: false, message: `${failed} (${err.message})` }));
+    child.on("exit", (code) => finish(code === 0 ? { ok: true } : { ok: false, message: `${failed} (exit ${code})` }));
+    setTimeout(() => finish({ ok: true }), 20_000).unref();
+    child.unref();
+  });
+}
+
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err.code === "EPERM";
+  }
+};
+
+/**
+ * At launch: an update handed to the console window that never finished (the window didn't open, or was
+ * closed part-way) gets a failure banner instead of nothing. Returns true while that window is still at work.
+ */
+function checkHandoff() {
+  let h;
+  try {
+    h = JSON.parse(fs.readFileSync(HANDOFF_FILE, "utf8"));
+  } catch {
+    return false;
+  }
+  const age = Date.now() - Date.parse(h.at || 0);
+  // Windows reuses pids, so a live pid only counts within the time an update can take.
+  if ((h.pid && alive(h.pid) && age < 30 * 60_000) || (!h.pid && age < 90_000)) return true;
+  fs.rmSync(HANDOFF_FILE, { force: true });
+  log(`Update to ${h.to || "?"} didn't finish`);
+  saveUpdateRecord(ROOT, {
+    checkedAt: new Date().toISOString(),
+    status: "failed",
+    message: 'To finish it, close the app and double-click "Update.cmd" in the app folder: it installs the update in a window that shows each step (log: .data\\logs\\update.log).',
+    head: h.from || "",
+    changes: [],
+  });
+  return false;
+}
+
 async function applyUpdate(opts = {}) {
   const s = updater.get();
   if (s.status !== "available") return { ok: false, message: "There's no update to apply." };
@@ -352,13 +432,9 @@ async function applyUpdate(opts = {}) {
   log(`Applying update ${s.head} -> ${s.remote}`);
 
   if (s.needsReinstall) {
-    // npm can't replace a running Electron, so a small script finishes the update with the app closed.
-    const script = path.join(ROOT, "launcher", "apply-update.ps1");
-    spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-WaitPid", String(process.pid)], {
-      cwd: ROOT,
-      detached: true,
-      stdio: "ignore",
-    }).unref();
+    // npm can't replace a running Electron, so launcher/apply-update.ps1 finishes the update with the app closed.
+    const started = await openUpdateWindow(s);
+    if (!started.ok) return started;
     quitting = true;
     stopServer();
     app.quit();
@@ -421,6 +497,12 @@ app.whenReady().then(async () => {
   // Steam Trend Desk.exe knows its app (resources\app stub); plain electron.exe needs the folder as an argument.
   const branded = !/^electron(\.exe)?$/i.test(path.basename(process.execPath));
   if (process.platform === "win32") app.setAsDefaultProtocolClient("steamtrenddesk", process.execPath, branded ? [] : [ROOT]);
+  if (checkHandoff()) {
+    // The update window is reinstalling the app's packages; starting now would lock the files it replaces.
+    dialog.showMessageBoxSync({ type: "info", title: "Steam Trend Desk", message: "Steam Trend Desk is being updated", detail: "An update is installing in its own window. The app reopens by itself when it's done." });
+    app.quit();
+    return;
+  }
   createWindow();
   showLoading("Starting…");
   try {
