@@ -26,6 +26,8 @@ import { getWatchlist } from "@/lib/watchlist";
 import { latestReview } from "@/lib/weekly-review";
 import "./weekly/weekly.css";
 import "./ideas/ideas.css";
+import "./china/china.css";
+import { getChinaMeasured, latestChina } from "@/lib/china";
 import { ScoreBar } from "@/components/IdeaCard";
 import { listPitches } from "@/lib/pitch";
 import { getMeasured, MIN_APPS } from "@/lib/measured";
@@ -72,6 +74,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
   const freshUpdate = update?.updatedAt && Date.now() - new Date(update.updatedAt).getTime() < 24 * 3_600_000 ? update : null;
   // Valve review pace per category from saved snapshots up to this report (no Claude call).
   const measured = report.categories?.length ? await getMeasured(report.categories, report.generatedAt).catch(() => null) : null;
+  // Chinese share of reviews per category, from the same saved snapshots (no Claude call), and the latest China research.
+  const [china, chinaResearch] = await Promise.all([
+    report.categories?.length ? getChinaMeasured(report.generatedAt, report.categories).catch(() => null) : null,
+    latestChina().catch(() => null),
+  ]);
   const nav = [
     { id: "answer", label: "Short answer" },
     { id: "changes", label: "What changed" },
@@ -100,6 +107,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
           <ReportSwitch active="daily" />
           <Link className="nav-link" href="/idea">Check my idea →</Link>
           <Link className="nav-link" href="/ideas">Game ideas</Link>
+          <Link className="nav-link" href="/china">China</Link>
           <Link className="nav-link" href="/launch">Launch plan</Link>
           <UpdateButton
             initial={{ ...status, claude, passcodeRequired: Boolean(process.env.UPDATE_PASSCODE) }}
@@ -242,7 +250,19 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
               median of that pool. The pool already leans toward hits, so compare tags with each other; agreement is only called with {MIN_APPS}+ releases.
             </p>
           )}
-          <CategoryBoard categories={report.categories} sources={sources} art={art} measured={measured?.byCategory} watched={watchedCats} />
+          <CategoryBoard categories={report.categories} sources={sources} art={art} measured={measured?.byCategory} watched={watchedCats} china={china?.byCategory} />
+        </section>
+      )}
+
+      {chinaResearch?.result && (
+        <section className="panel cn-teaser" id="china">
+          <div>
+            <p className="eyebrow">Chinese players on Steam</p>
+            <p className="headline">{chinaResearch.result.headline}</p>
+          </div>
+          <Link href="/china" className="small-note">
+            What they reward, refund and play →
+          </Link>
         </section>
       )}
 

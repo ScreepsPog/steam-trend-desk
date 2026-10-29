@@ -7,6 +7,8 @@ import { listPlans, planTitle } from "./launch";
 import { getMeasured, measuredContext } from "./measured";
 import { notify } from "./notify";
 import { appLine } from "./research";
+import { chinaBrief } from "./china";
+import { LEVELS, type Level } from "./china-shared";
 import { scrubReport } from "./scrub";
 import { getLatestReport } from "./storage";
 import type { Report } from "./types";
@@ -52,6 +54,8 @@ export interface PitchIdea {
   directions: { name: string; sketch: string }[];
   prototype: string;
   risks: string[];
+  /** How it lands with Chinese Steam players, and one change that widens it to both audiences. */
+  china?: { fit: Level; note: string; blend: string };
   /** Weekly: the daily idea this one develops (its pitch id). */
   basedOn?: string;
 }
@@ -197,6 +201,8 @@ How to build an idea (follow this method):
 4. Fit one person in UE5 in about 6–18 months: systemic depth over handcrafted content volume, no multiplayer backend or live service, art that one person can make with Fab/Megascans, stylised or low-poly assets, or that the twist hides. Say which Unreal features or tools carry the work and what to cut first.
 5. Leave room. Pin down the hook, the twist and the core loop; leave setting, tone, story and art style open, and offer 2–3 directions the developer could take it. Write enough that the idea is clear and inspiring (a few sentences per part), not a design document.
 
+6. Think about Chinese players too (Simplified Chinese is one of Steam's biggest languages): say how the idea would land with them, using the China brief when you're given one, and one change that would let it grow with both Chinese and Western audiences without losing its hook.
+
 Score honestly, 1–10: originality (10 = nothing on Steam plays like this; a familiar genre with a modest twist is 5–6) and success (realistic odds for a well-made solo version, given the market data). Don't inflate: most good ideas land at 5–7, and a 9 needs evidence.
 
 Rules:
@@ -271,6 +277,8 @@ async function dailyPrompt(report: Report) {
 
 ${await marketContext(report)}
 
+${await chinaBrief().catch(() => "")}
+
 ${await tasteContext([pitchId("daily", today())], true)}
 
 Write exactly ONE idea, following the method. Spend your research on checking that the twist is original (search for it several ways) and on the nearest games' reception; about 10–20 searches and fetches in total. Return it as structured output with "ideas" holding the one idea. Number sources from 0.`;
@@ -292,6 +300,8 @@ ${dailies.length ? dailies.map((p) => `- [id ${p.id}] ${ideaLine(p.result!.ideas
 
 ${await marketContext(report)}
 
+${await chinaBrief().catch(() => "")}
+
 ${await tasteContext(dailies.map((p) => p.id), false)}
 
 Write ${WEEKLY_IDEAS} ideas, each anchored in a DIFFERENT genre:
@@ -305,7 +315,7 @@ Research deeply: for every idea, search for the twist in several ways (Steam, St
 const src = { type: "array", items: { type: "integer" } };
 const IDEA = {
   type: "object",
-  required: ["title", "hook", "pitch", "base", "twist", "loop", "moment", "why", "originality", "success", "scope", "audience", "price", "open", "directions", "prototype", "risks"],
+  required: ["title", "hook", "pitch", "base", "twist", "loop", "moment", "why", "originality", "success", "scope", "audience", "price", "open", "directions", "prototype", "risks", "china"],
   properties: {
     title: { type: "string", description: "A short working title." },
     hook: { type: "string", description: "One line a player would read on the Steam capsule." },
@@ -357,6 +367,15 @@ const IDEA = {
     },
     prototype: { type: "string", description: "The 2-week prototype that proves the fun." },
     risks: { type: "array", items: { type: "string" } },
+    china: {
+      type: "object",
+      required: ["fit", "note", "blend"],
+      properties: {
+        fit: { type: "string", enum: [...LEVELS], description: "How well it fits Chinese Steam players." },
+        note: { type: "string", description: "Why, in 1–2 sentences." },
+        blend: { type: "string", description: "One change that widens it to both Chinese and Western audiences." },
+      },
+    },
     basedOn: { type: "string", description: "Weekly only: the id of the idea of the day this develops." },
   },
 };
@@ -421,6 +440,10 @@ function normalize(raw: unknown, kind: PitchKind, dailyIds: string[]): PitchResu
           .slice(0, 3),
         prototype: str(i.prototype),
         risks: strs(i.risks, 5),
+        ...(() => {
+          const c = (i.china ?? {}) as Record<string, unknown>;
+          return str(c.note) ? { china: { fit: (LEVELS.includes(c.fit as Level) ? c.fit : "good") as Level, note: str(c.note), blend: str(c.blend) } } : {};
+        })(),
         ...(kind === "weekly" && dailyIds.includes(basedOn) ? { basedOn } : {}),
       };
     })

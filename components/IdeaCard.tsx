@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { IdeaReact } from "@/components/IdeaParts";
+import ChinaFit from "@/components/ChinaFit";
 import MeasuredComparables from "@/components/MeasuredComparables";
 import type { Comparables } from "@/lib/measured";
 import type { Pitch, PitchIdea, PitchResult } from "@/lib/pitch";
@@ -287,6 +288,17 @@ export default function IdeaCard({
           )}
         </section>
       </div>
+
+      {idea.china && (
+        <ChinaFit fit={idea.china.fit} cls="gi-china">
+          <p>{idea.china.note}</p>
+          {idea.china.blend && (
+            <p>
+              <b>For both audiences:</b> {idea.china.blend}
+            </p>
+          )}
+        </ChinaFit>
+      )}
 
       <footer className="gi-foot">
         <IdeaReact id={pitch.id} index={index} initial={pitch.feedback?.[index]} />

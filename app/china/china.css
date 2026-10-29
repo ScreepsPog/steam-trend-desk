@@ -1,0 +1,69 @@
+/* China page (app/china) and its touches elsewhere (category cards, ideas, idea checks). One hue for measured bars. */
+
+.cn-tiles { margin-top: 16px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.cn-tiles .tile-sub .kind { padding: 1px 6px; margin-right: 4px; }
+.cn-refresh { margin-top: 16px; }
+.cn-sub { margin-top: 20px; }
+.cn-two { margin-top: 18px; gap: 28px; }
+.cn-two > div { min-width: 0; }
+
+/* Horizontal bars */
+.cn-bars, .cn-pace { display: grid; gap: 5px; }
+.cn-bar-row { display: grid; grid-template-columns: minmax(90px, 34%) minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 13px; }
+.cn-bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cn-bar-track { position: relative; height: 12px; border-radius: 3px; background: color-mix(in srgb, var(--muted) 12%, transparent); }
+.cn-bar { position: absolute; left: 0; top: 0; bottom: 0; min-width: 2px; border-radius: 0 3px 3px 0; background: var(--accent); }
+.cn-bar-row:hover .cn-bar { background: color-mix(in srgb, var(--accent) 80%, var(--text)); }
+.cn-bar-val { min-width: 64px; text-align: right; font-size: 12.5px; }
+.cn-pace-head { margin: 0 0 4px; font-size: 14px; color: var(--muted); }
+.cn-pace-head b { font-size: 22px; color: var(--text); margin-right: 4px; }
+
+.cn-wanted { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; font-size: 13.5px; }
+.cn-wanted li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 8px; border: 1px solid var(--line); border-radius: var(--radius); }
+
+/* Tables */
+.cn-table-wrap { overflow-x: auto; margin-top: 8px; }
+.cn-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.cn-table th { text-align: left; font: 600 10.5px var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.cn-table td { padding: 8px 10px; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); vertical-align: top; }
+.cn-table tr:last-child td { border-bottom: 0; }
+.cn-mini { display: inline-block; width: 56px; height: 7px; margin-right: 8px; border-radius: 2px; background: color-mix(in srgb, var(--muted) 14%, transparent); vertical-align: middle; overflow: hidden; }
+.cn-mini span { display: block; height: 100%; background: var(--accent); }
+.cn-blend td:nth-child(2), .cn-blend td:nth-child(3) { white-space: nowrap; }
+.cn-blend tr.both td { background: color-mix(in srgb, var(--good) 7%, transparent); }
+
+/* Lists */
+.cn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.cn-list h3 { margin: 0 0 4px; font-size: 15px; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.cn-list h3 .kind { padding: 1px 6px; }
+.cn-list p { margin: 0 0 4px; line-height: 1.55; }
+.cn-avoid { padding: 6px 10px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.cn-mix { margin: 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.55; }
+.cn-check { margin: 0; padding-left: 18px; line-height: 1.6; }
+.cn-channels { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.cn-channels .card h3 { margin: 0 0 6px; }
+.cn-channels .card p { margin: 0 0 6px; }
+
+/* Category cards on the report */
+.cat-china { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
+.cat-china a { color: inherit; text-decoration: none; }
+.cat-china a:hover { color: var(--accent); }
+.cat-china .cn-mini { width: 44px; margin-right: 2px; }
+
+/* China angle on ideas and idea checks */
+.gi-china, .idea-china { margin-top: 20px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: color-mix(in srgb, var(--bg) 50%, var(--panel)); }
+.gi-china .glance-h, .idea-china .glance-h { margin: 0 0 8px; display: flex; gap: 8px; align-items: center; }
+.gi-china p, .idea-china p { margin: 0 0 6px; line-height: 1.55; }
+
+/* Teaser on the report */
+.cn-teaser { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 18px; }
+.cn-teaser p { margin: 0; }
+.cn-teaser .headline { font-size: 16px; margin: 2px 0 0; }
+
+@media (max-width: 640px) {
+  .cn-bar-row { grid-template-columns: minmax(80px, 40%) minmax(0, 1fr) auto; }
+  .cn-table th:nth-child(4), .cn-table td:nth-child(4) { display: none; }
+  .cn-table .cn-hide-sm { display: none; }
+  .cn-table th, .cn-table td { padding: 7px 6px; }
+  .cn-table th { white-space: normal; }
+}

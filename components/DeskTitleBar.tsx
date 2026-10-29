@@ -54,6 +54,7 @@ const TABS = [
   { href: "/", label: "Report" },
   { href: "/trends", label: "Trends" },
   { href: "/ideas", label: "Game ideas" },
+  { href: "/china", label: "China" },
   { href: "/idea", label: "Check my idea" },
   { href: "/launch", label: "Launch plan" },
 ];

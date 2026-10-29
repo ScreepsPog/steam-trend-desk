@@ -11,6 +11,8 @@ import { getPitch } from "@/lib/pitch";
 import { steamdbApp, steamdbSearch, steamStore } from "@/lib/steam";
 import type { Verdict } from "@/lib/types";
 import "./idea.css";
+import "../china/china.css";
+import ChinaFit from "@/components/ChinaFit";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Check my idea · Steam Trend Desk" };
@@ -125,6 +127,29 @@ function Result({ check, comparables }: { check: IdeaCheck; comparables?: Compar
       )}
 
       {comparables && <MeasuredComparables c={comparables} verdict={r.verdict} />}
+
+      {r.china && (
+        <ChinaFit fit={r.china.fit} cls="idea-china">
+          <p>{r.china.summary}</p>
+          {r.china.localization && (
+            <p>
+              <b>Localize first:</b> {r.china.localization}
+            </p>
+          )}
+          {r.china.pricing && (
+            <p>
+              <b>Price in China:</b> {r.china.pricing}
+            </p>
+          )}
+          {r.china.risks.length > 0 && (
+            <ul className="idea-list">
+              {r.china.risks.map((x, i) => (
+                <li key={i}>{x}</li>
+              ))}
+            </ul>
+          )}
+        </ChinaFit>
+      )}
 
       <div className="grid-2 idea-cols">
         <List title="Strengths" items={r.strengths} />

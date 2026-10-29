@@ -14,6 +14,7 @@ import "../idea/idea.css";
 import "../launch/launch.css";
 import "../weekly/weekly.css";
 import "./ideas.css";
+import "../china/china.css";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Game ideas · Steam Trend Desk" };

@@ -121,6 +121,18 @@ export interface MarketApp {
   reviewLabel?: string;
   tags: string[];
   developers: string[];
+  /** Chinese-language data from Valve's store APIs (lib/steam-market.ts); missing on older snapshots or when Steam didn't answer. */
+  zh?: ChinaApp;
+}
+
+export interface ChinaApp {
+  /** Simplified Chinese interface or subtitles, per the store page. */
+  supported?: boolean;
+  /** Reviews written in Simplified Chinese, and all reviews in the same query (so the share is like for like). */
+  reviews?: number;
+  total?: number;
+  /** Price on the Chinese store, e.g. "¥ 68.00". */
+  priceCN?: string;
 }
 
 export interface SteamMarket {

@@ -5,6 +5,8 @@ import { runClaudeResearch } from "./claude";
 import { notify } from "./notify";
 import { comparablesContext, getComparables } from "./measured";
 import { appLine } from "./research";
+import { chinaBrief } from "./china";
+import { LEVELS, type Level } from "./china-shared";
 import { scrubReport } from "./scrub";
 import { getLatestReport } from "./storage";
 import type { Report, Verdict } from "./types";
@@ -44,6 +46,8 @@ export interface IdeaResult {
   nextSteps: string[];
   /** 2–4 exact Steam tags for the idea; the app measures comparables with them (lib/measured.ts). */
   steamTags?: string[];
+  /** How the idea fits Chinese Steam players (lib/china.ts brief). Missing on older checks. */
+  china?: { fit: Level; summary: string; localization: string; pricing: string; risks: string[] };
   sources: { title: string; url: string }[];
 }
 
@@ -169,7 +173,7 @@ function categoryLine(c: NonNullable<Report["categories"]>[number]) {
   return `- ${c.name} [${c.verdict}]: ${bits.filter(Boolean).join("; ")}`;
 }
 
-function prompt(input: IdeaInput, report: Report, measured: string) {
+function prompt(input: IdeaInput, report: Report, measured: string, china: string) {
   const m = report.marketSnapshot;
   const idea = [
     `Pitch: ${input.pitch}`,
@@ -199,19 +203,21 @@ ${report.breakouts.map((b) => `- ${b.name}${b.appid ? ` (appid ${b.appid})` : ""
 ${m?.newIndie.length ? `\nPopular new indie releases on Steam (last 90 days, from Valve's API):\n${m.newIndie.map(appLine).join("\n")}` : ""}
 ${m?.upcomingIndie.length ? `\nMost-wishlisted upcoming indie games on Steam:\n${m.upcomingIndie.map(appLine).join("\n")}` : ""}
 ${measured ? `\n${measured}\nWeigh these measured numbers in the verdict and pick comparables from them where they fit.\n` : ""}
+${china ? `\n${china}\n` : ""}
 Then:
 1. Place the idea on the category board: which categories it falls in and what their verdicts mean for it.
 2. Find 3–6 comparable Steam games (recent where possible), with price and how they did. Use the data above first, then a few searches (about 5–10 searches and fetches at most).
 3. Give an overall verdict for this idea (build / consider / careful / avoid), a realistic price, and whether the scope fits the team and timeline.
 4. List strengths, risks, concrete ways to sharpen the hook, and next steps (e.g. what to prototype first, what to test with a Steam page or demo).
 5. Name 2–4 exact Steam store tags that best describe the idea, spelled as in the Steam data above.
+6. China fit: how well the idea fits Chinese Steam players (strong / good / weak) and why, what to localize first, regional pricing in yuan, and the main risks with Chinese players (e.g. what would get it refunded or reviewed badly).
 
 Return the result as structured output. Number sources from 0.`;
 }
 
 const SCHEMA = {
   type: "object",
-  required: ["verdict", "headline", "summary", "boardFit", "comparables", "pricing", "scope", "strengths", "risks", "sharpen", "nextSteps", "sources"],
+  required: ["verdict", "headline", "summary", "boardFit", "comparables", "pricing", "scope", "strengths", "risks", "sharpen", "nextSteps", "china", "sources"],
   properties: {
     verdict: { type: "string", enum: ["build", "consider", "careful", "avoid"] },
     headline: { type: "string", description: "One sentence: the verdict and the main reason." },
@@ -230,6 +236,17 @@ const SCHEMA = {
     risks: { type: "array", items: { type: "string" } },
     sharpen: { type: "array", items: { type: "string" }, description: "Concrete ways to make the hook stronger." },
     nextSteps: { type: "array", items: { type: "string" } },
+    china: {
+      type: "object",
+      required: ["fit", "summary", "localization", "pricing", "risks"],
+      properties: {
+        fit: { type: "string", enum: [...LEVELS] },
+        summary: { type: "string", description: "How it would land with Chinese players and why." },
+        localization: { type: "string", description: "What to localize first." },
+        pricing: { type: "string", description: "Regional price in yuan and why." },
+        risks: { type: "array", items: { type: "string" } },
+      },
+    },
     steamTags: { type: "array", items: { type: "string" }, description: "2–4 exact Steam store tag names for the idea, e.g. \"Roguelike Deckbuilder\", \"Online Co-Op\"." },
     sources: { type: "array", items: { type: "object", required: ["title", "url"], properties: { title: { type: "string" }, url: { type: "string" } } } },
   },
@@ -258,6 +275,17 @@ function normalize(raw: unknown): IdeaResult {
     risks: strs(d.risks),
     sharpen: strs(d.sharpen),
     nextSteps: strs(d.nextSteps),
+    ...(d.china && typeof d.china === "object" && String(d.china.summary ?? "").trim()
+      ? {
+          china: {
+            fit: (LEVELS.includes(d.china.fit as Level) ? d.china.fit : "good") as Level,
+            summary: String(d.china.summary).trim(),
+            localization: String(d.china.localization ?? "").trim(),
+            pricing: String(d.china.pricing ?? "").trim(),
+            risks: strs(d.china.risks).slice(0, 6),
+          },
+        }
+      : {}),
     steamTags: strs(d.steamTags).map((t) => t.trim()).filter((t) => t.length <= 40).slice(0, 4),
     sources: (d.sources ?? []).filter((s) => typeof s?.url === "string" && s.url.startsWith("http")).map((s) => ({ title: String(s.title || s.url), url: s.url })),
   };
@@ -283,7 +311,7 @@ export async function runIdea(check: IdeaCheck) {
     const measured = await getComparables(check.input, new Date().toISOString())
       .then(comparablesContext)
       .catch(() => "");
-    const { data } = await runClaudeResearch({ system: SYSTEM, prompt: prompt(check.input, report, measured), schema: SCHEMA, model: MODEL, timeoutMs: TIMEOUT_MS });
+    const { data } = await runClaudeResearch({ system: SYSTEM, prompt: prompt(check.input, report, measured, await chinaBrief().catch(() => "")), schema: SCHEMA, model: MODEL, timeoutMs: TIMEOUT_MS });
     const result = normalize(data);
     if (!result.headline) throw new Error("The check came back incomplete");
     await save({ ...(await latest(check)), state: "done", finishedAt: new Date().toISOString(), result, reportId: report.id });

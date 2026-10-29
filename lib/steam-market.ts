@@ -6,6 +6,8 @@ import type { MarketApp, SteamMarket } from "./types";
  * popular new indie releases and the most-wishlisted upcoming indie games, each with price,
  * reviews, tags and release date. All of it comes from Valve's public store APIs, so a run
  * still has solid Steam numbers when SteamDB blocks automated fetches.
+ * For the China page (lib/china.ts) each game also gets Simplified Chinese support, its price on
+ * the Chinese store and how many of its reviews are written in Simplified Chinese.
  */
 
 const API = "https://api.steampowered.com";
@@ -68,7 +70,10 @@ type StoreItem = {
   release?: { steam_release_date?: number; is_coming_soon?: boolean; coming_soon_display?: string };
   best_purchase_option?: { formatted_final_price?: string };
   is_free?: boolean;
+  /** elanguage 6 = Simplified Chinese (Steam's ELanguage). */
+  supported_languages?: { elanguage?: number; supported?: boolean; subtitles?: boolean; full_audio?: boolean }[];
 };
+const SCHINESE = 6;
 
 /** Price, reviews, tags and release date for a set of apps, in batches. */
 async function appDetails(appids: number[], tags: Map<number, string>): Promise<Map<number, MarketApp>> {
@@ -78,7 +83,7 @@ async function appDetails(appids: number[], tags: Map<number, string>): Promise<
       withInput(`${API}/IStoreBrowseService/GetItems/v1/`, {
         ids: appids.slice(i, i + 50).map((appid) => ({ appid })),
         context: CONTEXT,
-        data_request: { include_basic_info: true, include_tag_count: 8, include_release: true, include_reviews: true },
+        data_request: { include_basic_info: true, include_tag_count: 8, include_release: true, include_reviews: true, include_supported_languages: true },
       }),
     );
     for (const it of json.response?.store_items ?? []) {
@@ -100,10 +105,61 @@ async function appDetails(appids: number[], tags: Map<number, string>): Promise<
         reviewLabel: review?.review_count ? review.review_score_label : undefined,
         tags: (it.tagids ?? []).map((t) => tags.get(t)).filter((t): t is string => Boolean(t)),
         developers: (it.basic_info?.developers ?? []).map((d) => d.name ?? "").filter(Boolean),
+        ...(it.supported_languages?.length ? { zh: { supported: it.supported_languages.some((l) => l.elanguage === SCHINESE && (l.supported || l.subtitles || l.full_audio)) } } : {}),
       });
     }
   }
   return out;
+}
+
+/** Prices on the Chinese store (same API, Chinese store context). */
+async function chinaPrices(appids: number[]): Promise<Map<number, string>> {
+  const out = new Map<number, string>();
+  for (let i = 0; i < appids.length; i += 50) {
+    const json = await getJson<{ response?: { store_items?: StoreItem[] } }>(
+      withInput(`${API}/IStoreBrowseService/GetItems/v1/`, {
+        ids: appids.slice(i, i + 50).map((appid) => ({ appid })),
+        context: { language: "schinese", country_code: "CN" },
+        data_request: {},
+      }),
+    );
+    for (const it of json.response?.store_items ?? []) {
+      const appid = it.appid ?? it.id;
+      const price = it.is_free ? "Free" : it.best_purchase_option?.formatted_final_price;
+      if (appid && price) out.set(appid, price);
+    }
+  }
+  return out;
+}
+
+/** Review counts for one game: written in Simplified Chinese, and in all languages (same filters). */
+async function reviewCount(appid: number, language: "schinese" | "all"): Promise<number | undefined> {
+  const json = await getJson<{ success?: number; query_summary?: { total_reviews?: number } }>(
+    `${STORE}/appreviews/${appid}?json=1&language=${language}&purchase_type=all&review_type=all&filter=recent&num_per_page=0`,
+  );
+  const n = json.query_summary?.total_reviews;
+  return json.success === 1 && typeof n === "number" ? n : undefined;
+}
+
+/** Fills in each game's Chinese data. A few requests at a time; a game Steam doesn't answer for is skipped. */
+async function addChina(apps: MarketApp[], errors: string[]) {
+  const prices = await settled(chinaPrices(apps.map((a) => a.appid)), new Map<number, string>(), errors, "Chinese store prices");
+  const reviewed = apps.filter((a) => (a.reviews ?? 0) >= 20);
+  let failed = 0;
+  for (let i = 0; i < reviewed.length; i += 6) {
+    await Promise.all(
+      reviewed.slice(i, i + 6).map(async (a) => {
+        const [zh, all] = await Promise.all([reviewCount(a.appid, "schinese"), reviewCount(a.appid, "all")]).catch(() => [undefined, undefined]);
+        if (zh === undefined || !all) return void failed++;
+        a.zh = { ...a.zh, reviews: zh, total: all };
+      }),
+    );
+  }
+  for (const a of apps) {
+    const p = prices.get(a.appid);
+    if (p) a.zh = { ...a.zh, priceCN: p };
+  }
+  if (failed) errors.push(`Chinese review counts: ${failed} of ${reviewed.length} games didn't answer`);
 }
 
 const settled = <T>(p: Promise<T>, fallback: T, errors: string[], what: string) =>
@@ -127,11 +183,17 @@ export async function getSteamMarket(): Promise<SteamMarket> {
   const pick = (ids: number[]) => ids.map((id) => details.get(id)).filter((a): a is MarketApp => Boolean(a));
 
   const cutoff = Date.now() - NEW_RELEASE_DAYS * 86_400_000;
-  return {
+  const market = {
     fetchedAt,
     topSellers: pick(top),
     newIndie: pick(fresh).filter((a) => a.released && new Date(a.released).getTime() >= cutoff).slice(0, 20),
     upcomingIndie: pick(wished).filter((a) => a.comingSoon).slice(0, 20),
     errors,
   };
+  const shown = [...new Map([...market.topSellers, ...market.newIndie, ...market.upcomingIndie].map((a) => [a.appid, a])).values()];
+  // Problems here only go to the server log: the research prompt lists `errors`, and the China numbers are extra.
+  const zhErrors: string[] = [];
+  if (shown.length) await addChina(shown, zhErrors).catch((err) => zhErrors.push(err instanceof Error ? err.message : String(err)));
+  if (zhErrors.length) console.warn("[steam] Chinese data:", zhErrors.join("; "));
+  return market;
 }

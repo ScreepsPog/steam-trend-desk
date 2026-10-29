@@ -2,6 +2,7 @@ import { after, NextResponse, type NextRequest } from "next/server";
 import { checkClaude } from "@/lib/claude";
 import { isWeekId, getWeek } from "@/lib/weekly";
 import { followupsBusy, runFollowups } from "@/lib/followups";
+import { autoChina } from "@/lib/china";
 import { autoWeeklyPitches } from "@/lib/pitch";
 import { claimReview, getReview, MIN_DAYS, reviewBusy, runReview } from "@/lib/weekly-review";
 
@@ -47,9 +48,10 @@ export async function POST(req: NextRequest) {
   const claude = await checkClaude(true);
   if (!claude.ok) return NextResponse.json({ error: claude.message }, { status: 503 });
   if (!claimReview()) return NextResponse.json({ error: "A review is already being written. Try again when it finishes." }, { status: 409 });
-  // The week's ideas follow its review (they skip themselves if the week already has them).
+  // The week's China research and ideas follow its review (they skip themselves if the week already has them).
   after(async () => {
     await runReview(week);
+    await autoChina(week).catch((e) => console.error("[china] after review:", e));
     await autoWeeklyPitches(week).catch((e) => console.error("[ideas] after review:", e));
   });
   return NextResponse.json({ ok: true, week }, { status: 202 });

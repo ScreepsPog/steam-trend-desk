@@ -1,15 +1,14 @@
 import { EVENT_KINDS, type WeeklyResult } from "@/lib/weekly-review";
 
 /**
- * Steam sales, Next Fest editions, festivals and showcases in the next 8 weeks, on a dated strip
- * with a numbered list under it. Events come from the latest weekly review (researched, cited there).
+ * Steam sales, Next Fest editions, festivals and showcases in the next `weeks` weeks (8 by default), on a
+ * dated strip with a numbered list under it. Events come from the latest weekly review or the China page.
  */
 
 const DAY = 86_400_000;
-const WEEKS = 8;
 const fmt = (d: string) => new Date(Date.parse(`${d}T12:00:00Z`)).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
-export default function EventsStrip({ events, from, sourceNote }: { events: WeeklyResult["events"]; from?: string; sourceNote?: React.ReactNode }) {
+export default function EventsStrip({ events, from, sourceNote, weeks: WEEKS = 8 }: { events: WeeklyResult["events"]; from?: string; sourceNote?: React.ReactNode; weeks?: number }) {
   const start = from ?? new Date().toLocaleDateString("en-CA");
   const t0 = Date.parse(`${start}T00:00:00Z`);
   const t1 = t0 + WEEKS * 7 * DAY;
@@ -23,7 +22,7 @@ export default function EventsStrip({ events, from, sourceNote }: { events: Week
       <div className="ev-track" role="img" aria-label={shown.map((e) => `${e.name}, ${fmt(e.date)}${e.endDate ? ` to ${fmt(e.endDate)}` : ""}`).join("; ")}>
         {weeks.map((w, i) => (
           <span key={w} className="ev-tick" style={{ left: `${(i / WEEKS) * 100}%` }}>
-            <span>{i === 0 ? "Today" : fmt(w)}</span>
+            {(WEEKS <= 8 || i % 2 === 0) && <span>{i === 0 ? "Today" : fmt(w)}</span>}
           </span>
         ))}
         {shown.map((e, i) => {

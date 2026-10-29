@@ -29,6 +29,7 @@ export default function CategoryBoard({
   art = {},
   measured = {},
   watched = [],
+  china = {},
 }: {
   categories: Category[];
   sources: Source[];
@@ -37,6 +38,8 @@ export default function CategoryBoard({
   measured?: Record<string, TagMeasure | null>;
   /** Lower-cased names of categories the owner follows (weekly review). */
   watched?: string[];
+  /** From getChinaMeasured(): median share of reviews written in Simplified Chinese per category. */
+  china?: Record<string, { share: number; n: number }>;
 }) {
   const [filter, setFilter] = useState<Verdict | "all">("all");
   // On a phone each card's details fold away; this tracks the ones opened.
@@ -135,6 +138,14 @@ export default function CategoryBoard({
             </dl>
 
             {measured[c.name] && <MeasuredStrip m={measured[c.name]!} />}
+            {china[c.name] && (
+              <p className="cat-china" title={`Median share of reviews written in Simplified Chinese, across ${china[c.name].n} measured games with these tags`}>
+                <a href="/china#measured">
+                  China: <span className="cn-mini" aria-hidden><span style={{ width: `${china[c.name].share * 100}%` }} /></span>
+                  <b className="num">{Math.round(china[c.name].share * 100)}%</b> of reviews in Chinese · {china[c.name].n} games
+                </a>
+              </p>
+            )}
 
             {Boolean(c.winningHook || c.risks || c.engineFit || c.flipIf || c.examples?.length || measured[c.name]?.fastest.length) && (
               <button type="button" className="cat-toggle" aria-expanded={open.has(c.name)} onClick={() => toggleOpen(c.name)}>
