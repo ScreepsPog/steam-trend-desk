@@ -72,7 +72,8 @@ export function GlanceTiles({ report }: { report: Report }) {
   );
 }
 
-export default function Glance({ report }: { report: Report }) {
+/** `extra`: one more block after the built-in ones (the China page adds Chinese review share by tag). */
+export default function Glance({ report, extra }: { report: Report; extra?: React.ReactNode }) {
   const cats = report.categories ?? [];
   const total = cats.length;
   const counts = VERDICTS.map((v) => ({ ...v, n: cats.filter((c) => c.verdict === v.id).length }));
@@ -82,7 +83,7 @@ export default function Glance({ report }: { report: Report }) {
   const tags = [...tagGames.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 6);
   const maxTag = tags[0]?.[1].length ?? 1;
 
-  if (!total && !tags.length) return null;
+  if (!total && !tags.length && !extra) return null;
 
   return (
     <div className="glance">
@@ -121,6 +122,7 @@ export default function Glance({ report }: { report: Report }) {
           </ul>
         </div>
       )}
+      {extra}
     </div>
   );
 }

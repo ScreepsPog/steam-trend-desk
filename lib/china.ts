@@ -6,7 +6,8 @@ import { buildVocab, key, median, MIN_AGE_DAYS, SKIP_TAGS, tagsForCategory, hasA
 import { notify } from "./notify";
 import { scrubReport } from "./scrub";
 import { getLatestReport, getReport, listAllReports } from "./storage";
-import type { Category, MarketApp, Report } from "./types";
+import { BREAKOUT_ITEM, CATEGORY_ITEM, normalizeBreakouts, normalizeCategories } from "./research";
+import type { Breakout, Category, MarketApp, Niche, Report } from "./types";
 import { isWeekId, prevWeek, thisWeek } from "./weekly";
 import { EVENT_KINDS, getReview } from "./weekly-review";
 import { LEVELS, type Level } from "./china-shared";
@@ -202,6 +203,16 @@ type Kind = "data" | "opinion";
 export interface ChinaResult {
   headline: string;
   summary: string;
+  /** Report-style parts (the page reuses the daily report's components): key facts, the China board,
+   * breakouts with Chinese players, next steps, niches, what to avoid, caveats. Empty on research saved
+   * before they existed. */
+  tldr: string[];
+  categories: Category[];
+  breakouts: Breakout[];
+  recommendations: string[];
+  niches: Niche[];
+  avoid: string[];
+  caveats: string[];
   numbers: { label: string; value: string; note: string; kind: Kind; sources?: number[] }[];
   likes: { title: string; detail: string; examples: string[]; kind: Kind; sources?: number[] }[];
   refunds: { trigger: string; detail: string; avoid: string; kind: Kind; sources?: number[] }[];
@@ -235,10 +246,15 @@ export async function getChina(week: string): Promise<ChinaResearch | null> {
   try {
     const r = JSON.parse(await fs.readFile(fileOf(week), "utf8")) as ChinaResearch;
     if (r.state === "running" && Date.now() - Date.parse(r.createdAt) > STALE_MS) return { ...r, state: "failed", error: "Stopped without finishing (the app was probably closed while it ran)." };
-    return r;
+    return r.result ? { ...r, result: withDefaults(r.result) } : r;
   } catch {
     return null;
   }
+}
+
+/** Research saved before the report-style fields existed reads as having none. */
+function withDefaults(r: ChinaResult): ChinaResult {
+  return { ...r, tldr: r.tldr ?? [], categories: r.categories ?? [], breakouts: r.breakouts ?? [], recommendations: r.recommendations ?? [], niches: r.niches ?? [], avoid: r.avoid ?? [], caveats: r.caveats ?? [] };
 }
 
 /** Newest first. */
@@ -312,12 +328,22 @@ TODAY'S CATEGORY BOARD (Western market view)
 ${boardLines(report)}
 ${
   previous
-    ? `\nLAST TIME (update it; say what changed)\n${previous.headline}\nLikes: ${previous.likes.map((l) => l.title).join("; ")}\nRefund triggers: ${previous.refunds.map((r) => r.trigger).join("; ")}\nBlend: ${previous.blend.map((b) => `${b.genre} China ${b.china}/West ${b.west}`).join("; ")}`
+    ? `\nLAST TIME (update it; say what changed)\n${previous.headline}\nLikes: ${previous.likes.map((l) => l.title).join("; ")}\nRefund triggers: ${previous.refunds.map((r) => r.trigger).join("; ")}\nBlend: ${previous.blend.map((b) => `${b.genre} China ${b.china}/West ${b.west}`).join("; ")}${
+        previous.categories?.length
+          ? `\nChina board (reuse these exact names when a category is still on it, so the app can track verdict changes; change a verdict only when the evidence changed):\n${previous.categories.map((c) => `- ${c.name}: ${c.verdict}${c.flipIf ? `; would change if: ${c.flipIf}` : ""}`).join("\n")}`
+          : ""
+      }`
     : ""
 }
 
 Write:
-- headline and summary: where the Chinese Steam market is for indie games right now.
+- headline: one paragraph for this developer: which kinds of games to bring to Chinese players on Steam right now and why (its first sentence is shown large). summary: a short paragraph on where the market is.
+- tldr: 3–5 key facts with numbers.
+- categories: 6–10 kinds of games scored for a solo Western indie developer selling to Chinese players on global Steam, best bet first, at least two "careful" or "avoid". Same fields as a category board: verdict (build / consider / careful / avoid for China), pitch, odds (the demand signal among Chinese players: share of reviews in Chinese, sales, Bilibili traction), price (in yuan, e.g. "¥ 38–58"), scope, examples (games that prove it with Chinese players; appid only from a Steam/SteamDB URL or the data above), winningHook (what wins Chinese players), risks (China-specific), engineFit (engine and tech notes that matter in China, e.g. performance on mid-range PCs, servers and latency, anti-cheat), trend, confidence, flipIf, steamTags (1–3 exact Steam tags; the app measures the Chinese share of reviews on them).
+- breakouts: 4–8 games that broke out with Chinese players recently, Western indies first, with price and what Chinese players liked (tier indie / aa / aaa / f2p).
+- recommendations: 4–6 concrete next steps for this developer to reach Chinese players.
+- niches: 3–5 kinds of games Chinese players want that few make, with why. avoid: 2–4 things to avoid for China.
+- caveats: 1–3 limits of this research.
 - numbers: 3–6 key numbers (e.g. Simplified Chinese share of Steam users, share of reviews in Chinese for indie hits, typical prices in yuan), each sourced or from the measured data.
 - likes: 4–7 genres, themes and features Chinese players reward, with 1–3 example games each.
 - refunds: 5–8 things that make Chinese players refund or review negatively (e.g. no Chinese, machine translation, pricing, region locks, server/latency, content), each with how to avoid it.
@@ -339,10 +365,17 @@ const level = { type: "string", enum: [...LEVELS] };
 // Built when used: EVENT_KINDS comes from weekly-review, which can still be loading at import time (import cycle via launch → idea → china).
 const schema = () => ({
   type: "object",
-  required: ["headline", "summary", "numbers", "likes", "refunds", "vibe", "blend", "mix", "channels", "events", "pricing", "localization", "changed", "sources"],
+  required: ["headline", "summary", "tldr", "categories", "breakouts", "recommendations", "niches", "avoid", "caveats", "numbers", "likes", "refunds", "vibe", "blend", "mix", "channels", "events", "pricing", "localization", "changed", "sources"],
   properties: {
     headline: { type: "string" },
     summary: { type: "string" },
+    tldr: { type: "array", items: { type: "string" } },
+    categories: { type: "array", items: CATEGORY_ITEM },
+    breakouts: { type: "array", items: BREAKOUT_ITEM },
+    recommendations: { type: "array", items: { type: "string" } },
+    niches: { type: "array", items: { type: "object", required: ["name", "why"], properties: { name: { type: "string" }, why: { type: "string" } } } },
+    avoid: { type: "array", items: { type: "string" } },
+    caveats: { type: "array", items: { type: "string" } },
     numbers: { type: "array", items: { type: "object", required: ["label", "value", "note", "kind"], properties: { label: { type: "string" }, value: { type: "string", description: "Short, e.g. '38%' or '¥ 48'" }, note: { type: "string" }, kind, sources: src } } },
     likes: { type: "array", items: { type: "object", required: ["title", "detail", "examples", "kind"], properties: { title: { type: "string" }, detail: { type: "string" }, examples: { type: "array", items: { type: "string" } }, kind, sources: src } } },
     refunds: { type: "array", items: { type: "object", required: ["trigger", "detail", "avoid", "kind"], properties: { trigger: { type: "string" }, detail: { type: "string" }, avoid: { type: "string" }, kind, sources: src } } },
@@ -392,6 +425,13 @@ function normalize(raw: unknown): ChinaResult {
       .sort((a, b) => a.date.localeCompare(b.date)),
     pricing: { advice: str(p.advice), kind: kindOf(p.kind), sources: valid(p.sources) },
     localization: strs(d.localization, 12),
+    tldr: strs(d.tldr, 6),
+    categories: normalizeCategories(d.categories as Category[], valid).slice(0, 12),
+    breakouts: normalizeBreakouts(d.breakouts as Breakout[]).slice(0, 10),
+    recommendations: strs(d.recommendations, 8),
+    niches: rows(d.niches, 6).map((x) => ({ name: str(x.name), why: str(x.why) })).filter((x) => x.name),
+    avoid: strs(d.avoid, 6),
+    caveats: strs(d.caveats, 4),
     changed: strs(d.changed, 8),
     sources,
   };
@@ -433,6 +473,7 @@ export async function chinaBrief(): Promise<string> {
     r?.likes.length && `They reward: ${r.likes.map((l) => l.title).join("; ")}.`,
     r?.refunds.length && `They refund or review badly over: ${r.refunds.map((x) => x.trigger).join("; ")}.`,
     r?.blend.length && `Genre fit (China/West): ${r.blend.map((b) => `${b.genre} ${b.china}/${b.west}`).join("; ")}.`,
+    r?.categories?.length && `China board: ${r.categories.map((c) => `${c.name} ${c.verdict}`).join("; ")}.`,
     tags,
   ]
     .filter(Boolean)

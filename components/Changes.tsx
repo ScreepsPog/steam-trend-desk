@@ -25,7 +25,24 @@ function AppList({ apps, max = 6 }: { apps: MarketApp[]; max?: number }) {
   );
 }
 
-export default function Changes({ notes, cmp }: { notes: string[]; cmp: Comparison | null }) {
+export default function Changes({
+  notes,
+  cmp,
+  title = "Since the last report",
+  prevHref,
+  showMarket = true,
+  prevNoun = "report",
+}: {
+  notes: string[];
+  cmp: Comparison | null;
+  title?: string;
+  /** Link to the earlier report (default: the daily report at ?run=). */
+  prevHref?: string;
+  /** The "On Steam" list changes (daily reports only). */
+  showMarket?: boolean;
+  /** What the earlier one is called in "Compared with the … from". */
+  prevNoun?: string;
+}) {
   const m = cmp?.market;
   const hasBoard = cmp && (cmp.verdictMoves.length || cmp.added.length || cmp.dropped.length);
   const hasMarket = m && (m.enteredTop.length || m.newIndieHits.length || m.reviewJumps.length);
@@ -34,10 +51,10 @@ export default function Changes({ notes, cmp }: { notes: string[]; cmp: Comparis
 
   return (
     <section className="changed" id="changes">
-      <h2>Since the last report</h2>
+      <h2>{title}</h2>
       {cmp && (
         <p className="muted small">
-          Compared with the report from {fmtDate(cmp.prevAt)} ({relative(cmp.prevAt)}). <a href={`/?run=${cmp.prevId}`}>Open it</a>
+          Compared with the {prevNoun} from {fmtDate(cmp.prevAt)} ({relative(cmp.prevAt)}). <a href={prevHref ?? `/?run=${cmp.prevId}`}>Open it</a>
         </p>
       )}
       <div className="changed-grid">
@@ -96,8 +113,8 @@ export default function Changes({ notes, cmp }: { notes: string[]; cmp: Comparis
               </p>
             )}
 
-            <h3 className="changed-h">On Steam</h3>
-            {!m && <p className="muted small">Steam list changes show up once two reports in a row have the saved Steam data (from the next report on).</p>}
+            {showMarket && <h3 className="changed-h">On Steam</h3>}
+            {showMarket && !m && <p className="muted small">Steam list changes show up once two reports in a row have the saved Steam data (from the next report on).</p>}
             {m && !hasMarket && <p className="muted small">The weekly top sellers and new indie hits are the same as last time.</p>}
             {m && m.enteredTop.length > 0 && (
               <p className="small">

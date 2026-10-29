@@ -30,6 +30,7 @@ export default function CategoryBoard({
   measured = {},
   watched = [],
   china = {},
+  watchable = true,
 }: {
   categories: Category[];
   sources: Source[];
@@ -40,6 +41,8 @@ export default function CategoryBoard({
   watched?: string[];
   /** From getChinaMeasured(): median share of reviews written in Simplified Chinese per category. */
   china?: Record<string, { share: number; n: number }>;
+  /** Show the follow star (the daily board only; the weekly review follows those names). */
+  watchable?: boolean;
 }) {
   const [filter, setFilter] = useState<Verdict | "all">("all");
   // On a phone each card's details fold away; this tracks the ones opened.
@@ -105,7 +108,7 @@ export default function CategoryBoard({
               </span>
               <span className="cat-head-end">
                 {c.trend && <span className={`trend t-${c.trend}`}>{TREND[c.trend]}</span>}
-                <WatchStar type="category" label={c.name} watched={watched.includes(c.name.trim().toLowerCase())} />
+                {watchable && <WatchStar type="category" label={c.name} watched={watched.includes(c.name.trim().toLowerCase())} />}
               </span>
             </header>
             <h3>{c.name}</h3>

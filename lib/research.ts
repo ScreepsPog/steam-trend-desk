@@ -6,7 +6,7 @@ import { scrubReport } from "./scrub";
 import { getLiveCharts } from "./steam";
 import { getSteamMarket } from "./steam-market";
 import { getLatestReport, newReportId } from "./storage";
-import type { LiveCharts, MarketApp, Report, SteamMarket } from "./types";
+import type { Breakout, Category, LiveCharts, MarketApp, Report, SteamMarket } from "./types";
 
 /** Claude Code model alias. "sonnet" keeps subscription usage moderate; "opus" goes deeper but uses more. */
 const MODEL = process.env.RESEARCH_MODEL || "sonnet";
@@ -108,6 +108,56 @@ Focus on indie developers. Cover, with numbers and source URLs:
 Mine the Steam store data above for the category board and breakouts: which tags recur among new indie hits and wishlisted games, and their prices and review counts. Use WebSearch and WebFetch to gather the rest (aim for roughly 10–20 searches and fetches, not more). Every report should be as complete and detailed as usual, with every field and section filled. Then return the finished report as structured output: number sources from 0 in the order you list them (steamdb.info sources first) and reference them by index. Only include facts, app ids and URLs you actually saw.`;
 }
 
+/** One category on the board (shared with the China board in lib/china.ts). */
+export const CATEGORY_ITEM = {
+  type: "object",
+  required: ["name", "verdict", "pitch"],
+  properties: {
+    name: { type: "string" },
+    verdict: { type: "string", enum: ["build", "consider", "careful", "avoid"], description: "build = strong bet for small teams now; consider = good with the right scope; careful = demand but crowded or risky; avoid = poor odds." },
+    pitch: { type: "string", description: "One line: why it is or isn't a good indie bet right now." },
+    odds: { type: "string", description: "Best success-rate or demand number, with what it measures." },
+    price: { type: "string", description: "Price band that works, e.g. $10–20." },
+    scope: { type: "string", description: "Realistic team size and build time." },
+    examples: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["name"],
+        properties: { name: { type: "string" }, appid: { type: "integer", description: "Only if seen on a Steam/SteamDB URL." }, note: { type: "string" } },
+      },
+    },
+    winningHook: { type: "string" },
+    risks: { type: "string" },
+    engineFit: { type: "string" },
+    trend: { type: "string", enum: ["rising", "steady", "cooling"] },
+    confidence: { type: "string", enum: ["high", "medium", "low"], description: "How well the evidence supports the verdict: high = several independent numbers agree; low = thin or conflicting evidence." },
+    flipIf: {
+      type: "string",
+      description: "One line: the concrete, checkable change that would move this verdict up or down (e.g. 'Drops to Careful if three or more funded co-op survival games launch before March').",
+    },
+    steamTags: {
+      type: "array",
+      items: { type: "string" },
+      description: "1–3 exact Steam store tag names that best define this category, spelled as in the Steam data above (e.g. \"Roguelike Deckbuilder\", \"Online Co-Op\"). The app measures these tags itself.",
+    },
+    sources: { type: "array", items: { type: "integer" } },
+  },
+};
+
+/** One breakout game (shared with lib/china.ts). */
+export const BREAKOUT_ITEM = {
+  type: "object",
+  required: ["name", "note", "tier"],
+  properties: {
+    name: { type: "string" },
+    appid: { type: "integer" },
+    price: { type: "string" },
+    note: { type: "string" },
+    tier: { type: "string", enum: ["indie", "aa", "aaa", "f2p"] },
+  },
+};
+
 /** JSON Schema for the report Claude Code returns as structured output. */
 const REPORT_SCHEMA = {
   type: "object",
@@ -119,41 +169,7 @@ const REPORT_SCHEMA = {
     categories: {
       type: "array",
       description: "8–12 game categories scored for a small indie team, best bet first. Include at least two with verdict 'avoid' or 'careful'.",
-      items: {
-        type: "object",
-        required: ["name", "verdict", "pitch"],
-        properties: {
-          name: { type: "string" },
-          verdict: { type: "string", enum: ["build", "consider", "careful", "avoid"], description: "build = strong bet for small teams now; consider = good with the right scope; careful = demand but crowded or risky; avoid = poor odds." },
-          pitch: { type: "string", description: "One line: why it is or isn't a good indie bet right now." },
-          odds: { type: "string", description: "Best success-rate or demand number, with what it measures." },
-          price: { type: "string", description: "Price band that works, e.g. $10–20." },
-          scope: { type: "string", description: "Realistic team size and build time." },
-          examples: {
-            type: "array",
-            items: {
-              type: "object",
-              required: ["name"],
-              properties: { name: { type: "string" }, appid: { type: "integer", description: "Only if seen on a Steam/SteamDB URL." }, note: { type: "string" } },
-            },
-          },
-          winningHook: { type: "string" },
-          risks: { type: "string" },
-          engineFit: { type: "string" },
-          trend: { type: "string", enum: ["rising", "steady", "cooling"] },
-          confidence: { type: "string", enum: ["high", "medium", "low"], description: "How well the evidence supports the verdict: high = several independent numbers agree; low = thin or conflicting evidence." },
-          flipIf: {
-            type: "string",
-            description: "One line: the concrete, checkable change that would move this verdict up or down (e.g. 'Drops to Careful if three or more funded co-op survival games launch before March').",
-          },
-          steamTags: {
-            type: "array",
-            items: { type: "string" },
-            description: "1–3 exact Steam store tag names that best define this category, spelled as in the Steam data above (e.g. \"Roguelike Deckbuilder\", \"Online Co-Op\"). The app measures these tags itself.",
-          },
-          sources: { type: "array", items: { type: "integer" } },
-        },
-      },
+      items: CATEGORY_ITEM,
     },
     metrics: {
       type: "array",
@@ -188,17 +204,7 @@ const REPORT_SCHEMA = {
     breakouts: {
       type: "array",
       description: "6–12 notable games, mostly indie/small-team breakouts (at most 2 AAA as cautionary context). Include appid ONLY if you saw it on a Steam or SteamDB URL.",
-      items: {
-        type: "object",
-        required: ["name", "note", "tier"],
-        properties: {
-          name: { type: "string" },
-          appid: { type: "integer" },
-          price: { type: "string" },
-          note: { type: "string" },
-          tier: { type: "string", enum: ["indie", "aa", "aaa", "f2p"] },
-        },
-      },
+      items: BREAKOUT_ITEM,
     },
     sections: {
       type: "array",
@@ -240,6 +246,28 @@ const REPORT_SCHEMA = {
   },
 };
 
+/** Verdicts, app ids, confidence, flipIf, tags and source indexes checked (shared with lib/china.ts). */
+export function normalizeCategories(cats: Category[] | undefined, valid: (ids?: number[]) => number[]): Category[] {
+  return (Array.isArray(cats) ? cats : [])
+    .filter((c) => c && typeof c.name === "string" && c.name.trim())
+    .map((c) => ({
+      ...c,
+      verdict: (["build", "consider", "careful", "avoid"] as const).includes(c.verdict) ? c.verdict : "consider",
+      examples: (c.examples ?? []).map((e) => ({ ...e, appid: Number.isInteger(e.appid) && e.appid! > 0 ? e.appid : undefined })),
+      trend: (["rising", "steady", "cooling"] as const).includes(c.trend!) ? c.trend : undefined,
+      confidence: (["high", "medium", "low"] as const).includes(c.confidence!) ? c.confidence : undefined,
+      flipIf: typeof c.flipIf === "string" && c.flipIf.trim() ? c.flipIf.trim().slice(0, 300) : undefined,
+      steamTags: [...new Set((c.steamTags ?? []).filter((t) => typeof t === "string").map((t) => t.trim()).filter((t) => t && t.length <= 40))].slice(0, 3),
+      sources: valid(c.sources),
+    }));
+}
+
+export function normalizeBreakouts(list: Breakout[] | undefined): Breakout[] {
+  return (Array.isArray(list) ? list : [])
+    .filter((b) => b && typeof b.name === "string" && b.name.trim())
+    .map((b) => ({ ...b, tier: (["indie", "aa", "aaa", "f2p"] as const).includes(b.tier) ? b.tier : "indie", appid: Number.isInteger(b.appid) && b.appid! > 0 ? b.appid : undefined }));
+}
+
 type Draft = Omit<Report, "id" | "generatedAt" | "origin" | "model" | "chartSnapshot">;
 
 function normalize(d: Draft): Draft {
@@ -249,22 +277,14 @@ function normalize(d: Draft): Draft {
     headline: d.headline ?? "",
     tldr: d.tldr ?? [],
     whatChanged: d.whatChanged ?? [],
-    categories: (d.categories ?? []).map((c) => ({
-      ...c,
-      verdict: (["build", "consider", "careful", "avoid"] as const).includes(c.verdict) ? c.verdict : "consider",
-      examples: (c.examples ?? []).map((e) => ({ ...e, appid: Number.isInteger(e.appid) && e.appid! > 0 ? e.appid : undefined })),
-      confidence: (["high", "medium", "low"] as const).includes(c.confidence!) ? c.confidence : undefined,
-      flipIf: typeof c.flipIf === "string" && c.flipIf.trim() ? c.flipIf.trim().slice(0, 300) : undefined,
-      steamTags: [...new Set((c.steamTags ?? []).filter((t) => typeof t === "string").map((t) => t.trim()).filter((t) => t && t.length <= 40))].slice(0, 3),
-      sources: valid(c.sources),
-    })),
+    categories: normalizeCategories(d.categories, valid),
     metrics: (d.metrics ?? []).map((m) => ({ ...m, sources: valid(m.sources) })),
     genreRates: {
       basis: d.genreRates?.basis ?? "",
       average: Number(d.genreRates?.average) || 0,
       rows: (d.genreRates?.rows ?? []).filter((r) => Number.isFinite(Number(r.rate))).map((r) => ({ ...r, rate: Number(r.rate) })),
     },
-    breakouts: (d.breakouts ?? []).map((b) => ({ ...b, appid: Number.isInteger(b.appid) && b.appid! > 0 ? b.appid : undefined })),
+    breakouts: normalizeBreakouts(d.breakouts),
     sections: (d.sections ?? []).map((s, i) => ({
       ...s,
       id: s.id || `section-${i}`,
