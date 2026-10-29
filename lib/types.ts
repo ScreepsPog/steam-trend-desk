@@ -1,3 +1,5 @@
+import type { AiLevel, AiUse } from "./ai-shared";
+
 /** "data" = measured or estimated by a tracker; "opinion" = analyst forecast or interpretation. */
 export type EvidenceKind = "data" | "opinion";
 
@@ -123,6 +125,17 @@ export interface MarketApp {
   developers: string[];
   /** Chinese-language data from Valve's store APIs (lib/steam-market.ts); missing on older snapshots or when Steam didn't answer. */
   zh?: ChinaApp;
+  /** The store page's AI Generated Content Disclosure, read by lib/ai.ts; missing when not read yet. */
+  ai?: AiApp;
+}
+
+export interface AiApp {
+  /** False when the store page has no AI disclosure. */
+  disclosed: boolean;
+  uses: AiUse[];
+  level: AiLevel;
+  /** The developer's own words (shortened). */
+  text?: string;
 }
 
 export interface ChinaApp {
@@ -131,6 +144,8 @@ export interface ChinaApp {
   /** Reviews written in Simplified Chinese, and all reviews in the same query (so the share is like for like). */
   reviews?: number;
   total?: number;
+  /** Positive reviews among the Simplified Chinese ones. */
+  positive?: number;
   /** Price on the Chinese store, e.g. "¥ 68.00". */
   priceCN?: string;
 }

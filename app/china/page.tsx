@@ -11,6 +11,8 @@ import Glance, { TopBets } from "@/components/Glance";
 import Hl, { splitLede } from "@/components/Hl";
 import SectionNav from "@/components/SectionNav";
 import { chinaBusy, getChina, getChinaMeasured, listChina, MIN_GAMES, MIN_REVIEWS, type ChinaMeasured, type ChinaResearch, type Level } from "@/lib/china";
+import AiPanel from "@/components/AiPanel";
+import { getAiMeasured } from "@/lib/ai";
 import { checkClaude } from "@/lib/claude";
 import { compareReports } from "@/lib/compare";
 import { fmtDate, hostOf, isSteamDB, relative } from "@/lib/format";
@@ -123,7 +125,7 @@ export default async function ChinaPage({ searchParams }: { searchParams: Promis
   const r = selected?.result;
   const report = selected ? asReport(selected) : null;
   const cmp = report && prev ? compareReports(report, asReport(prev)) : null;
-  const m = await getChinaMeasured(new Date().toISOString(), r?.categories ?? []).catch(() => null);
+  const [m, ai] = await Promise.all([getChinaMeasured(new Date().toISOString(), r?.categories ?? []).catch(() => null), getAiMeasured(new Date().toISOString()).catch(() => null)]);
   const art = r ? await getArt([...r.categories.flatMap((c) => (c.examples ?? []).map((e) => e.appid ?? 0)), ...r.breakouts.map((b) => b.appid ?? 0)]).catch(() => ({})) : {};
   const running = chinaBusy() || all.some((c) => c.state === "running");
   const lastFailed = all[0]?.state === "failed" ? all[0] : null;
@@ -139,6 +141,7 @@ export default async function ChinaPage({ searchParams }: { searchParams: Promis
     cmp || r?.changed.length ? { id: "changes", label: "What changed" } : null,
     r?.categories.length ? { id: "board", label: "Categories" } : null,
     { id: "measured", label: "Measured" },
+    { id: "ai", label: "AI" },
     r?.blend.length ? { id: "blend", label: "China & West" } : null,
     r?.breakouts.length ? { id: "breakouts", label: "Breakouts" } : null,
     r?.likes.length ? { id: "rewards", label: "Deep dive" } : null,
@@ -394,6 +397,8 @@ export default async function ChinaPage({ searchParams }: { searchParams: Promis
           </p>
         )}
       </section>
+
+      <AiPanel m={ai} view="china" />
 
       {r && r.blend.length > 0 && (
         <section className="panel" id="blend">

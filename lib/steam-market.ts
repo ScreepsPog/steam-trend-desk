@@ -1,4 +1,5 @@
 import "server-only";
+import { addAi } from "./ai";
 import type { MarketApp, SteamMarket } from "./types";
 
 /**
@@ -132,13 +133,14 @@ async function chinaPrices(appids: number[]): Promise<Map<number, string>> {
   return out;
 }
 
-/** Review counts for one game: written in Simplified Chinese, and in all languages (same filters). */
-async function reviewCount(appid: number, language: "schinese" | "all"): Promise<number | undefined> {
-  const json = await getJson<{ success?: number; query_summary?: { total_reviews?: number } }>(
+/** Review counts for one game, in one language or all (same filters): total and positive. */
+async function reviewCount(appid: number, language: "schinese" | "all"): Promise<{ total: number; positive?: number } | undefined> {
+  const json = await getJson<{ success?: number; query_summary?: { total_reviews?: number; total_positive?: number } }>(
     `${STORE}/appreviews/${appid}?json=1&language=${language}&purchase_type=all&review_type=all&filter=recent&num_per_page=0`,
   );
   const n = json.query_summary?.total_reviews;
-  return json.success === 1 && typeof n === "number" ? n : undefined;
+  const p = json.query_summary?.total_positive;
+  return json.success === 1 && typeof n === "number" ? { total: n, positive: typeof p === "number" ? p : undefined } : undefined;
 }
 
 /** Fills in each game's Chinese data. A few requests at a time; a game Steam doesn't answer for is skipped. */
@@ -150,8 +152,8 @@ async function addChina(apps: MarketApp[], errors: string[]) {
     await Promise.all(
       reviewed.slice(i, i + 6).map(async (a) => {
         const [zh, all] = await Promise.all([reviewCount(a.appid, "schinese"), reviewCount(a.appid, "all")]).catch(() => [undefined, undefined]);
-        if (zh === undefined || !all) return void failed++;
-        a.zh = { ...a.zh, reviews: zh, total: all };
+        if (zh === undefined || !all?.total) return void failed++;
+        a.zh = { ...a.zh, reviews: zh.total, total: all.total, ...(zh.positive !== undefined ? { positive: zh.positive } : {}) };
       }),
     );
   }
@@ -195,5 +197,9 @@ export async function getSteamMarket(): Promise<SteamMarket> {
   const zhErrors: string[] = [];
   if (shown.length) await addChina(shown, zhErrors).catch((err) => zhErrors.push(err instanceof Error ? err.message : String(err)));
   if (zhErrors.length) console.warn("[steam] Chinese data:", zhErrors.join("; "));
+  // Each game's AI disclosure from its store page (cached; also log-only).
+  const aiLog: string[] = [];
+  if (shown.length) await addAi(shown, aiLog).catch((err) => aiLog.push(err instanceof Error ? err.message : String(err)));
+  if (aiLog.length) console.warn("[steam]", aiLog.join("; "));
   return market;
 }

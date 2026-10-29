@@ -28,6 +28,8 @@ import "./weekly/weekly.css";
 import "./ideas/ideas.css";
 import "./china/china.css";
 import { getChinaMeasured, latestChina } from "@/lib/china";
+import AiPanel from "@/components/AiPanel";
+import { getAiMeasured } from "@/lib/ai";
 import { ScoreBar } from "@/components/IdeaCard";
 import { listPitches } from "@/lib/pitch";
 import { getMeasured, MIN_APPS } from "@/lib/measured";
@@ -75,9 +77,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
   // Valve review pace per category from saved snapshots up to this report (no Claude call).
   const measured = report.categories?.length ? await getMeasured(report.categories, report.generatedAt).catch(() => null) : null;
   // Chinese share of reviews per category, from the same saved snapshots (no Claude call), and the latest China research.
-  const [china, chinaResearch] = await Promise.all([
+  const [china, chinaResearch, ai] = await Promise.all([
     report.categories?.length ? getChinaMeasured(report.generatedAt, report.categories).catch(() => null) : null,
     latestChina().catch(() => null),
+    getAiMeasured(report.generatedAt).catch(() => null),
   ]);
   const nav = [
     { id: "answer", label: "Short answer" },
@@ -85,6 +88,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
     report.categories?.length ? { id: "board", label: "Categories" } : null,
     { id: "trends", label: "Trends" },
     report.genreRates.rows.length ? { id: "odds", label: "Genre odds" } : null,
+    { id: "ai", label: "AI" },
     { id: "breakouts", label: "Breakouts" },
     // Research section ids are prefixed so they can't collide with the page's own anchors.
     report.sections[0] ? { id: `s-${report.sections[0].id}`, label: "Deep dive" } : null,
@@ -298,6 +302,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
           </div>
         </section>
       )}
+
+      <AiPanel m={ai} />
 
       <section className="panel" id="breakouts">
         <h2>Indie breakouts to learn from</h2>

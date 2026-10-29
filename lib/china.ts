@@ -3,6 +3,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { runClaudeResearch } from "./claude";
 import { buildVocab, key, median, MIN_AGE_DAYS, SKIP_TAGS, tagsForCategory, hasAny } from "./measured";
+import { aiContext, getAiMeasured } from "./ai";
 import { notify } from "./notify";
 import { scrubReport } from "./scrub";
 import { getLatestReport, getReport, listAllReports } from "./storage";
@@ -444,7 +445,12 @@ export async function runChina(week: string) {
   try {
     await save(started);
     const report = await getLatestReport();
-    const measured = await getChinaMeasured(new Date().toISOString(), report.categories ?? []).then(chinaMeasuredContext).catch(() => "");
+    const measured = [
+      await getChinaMeasured(new Date().toISOString(), report.categories ?? []).then(chinaMeasuredContext).catch(() => ""),
+      await getAiMeasured(new Date().toISOString()).then((x) => aiContext(x, true)).catch(() => ""),
+    ]
+      .filter(Boolean)
+      .join("\n\n");
     const previous = (await latestChina())?.result;
     const { data } = await runClaudeResearch({ system: SYSTEM, prompt: await prompt(week, report, measured, previous), schema: schema(), model: MODEL, timeoutMs: TIMEOUT_MS, maxTurns: 120, job: "china" });
     const result = normalize(data);
