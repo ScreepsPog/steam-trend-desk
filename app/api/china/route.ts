@@ -10,7 +10,7 @@ export async function GET() {
   return NextResponse.json({ research: await getChina(thisWeek()), busy: chinaBusy() });
 }
 
-/** POST — research the Chinese market now (replaces this week's). Same optional passcode as the Update button. */
+/** POST — research the Chinese market now (replaces this week's). Same optional passcode as the New report button. */
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as { passcode?: string };
   const passcode = process.env.UPDATE_PASSCODE;

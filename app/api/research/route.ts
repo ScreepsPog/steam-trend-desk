@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-/** POST — the Update button. Starts a run in the background and returns at once. */
+/** POST — the New report button. Starts a run in the background and returns at once. */
 export async function POST(req: NextRequest) {
   const passcode = process.env.UPDATE_PASSCODE;
   if (passcode) {

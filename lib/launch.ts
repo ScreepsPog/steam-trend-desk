@@ -8,6 +8,7 @@ import { notify } from "./notify";
 import { scrubReport } from "./scrub";
 import { getLatestReport } from "./storage";
 import { DEMO, FOCUS, GRANULARITY, MAX_SPAN, STAGES, STEAM_PAGE, STREAM_KEYS, STREAMS, type Focus, type Granularity, type LaunchInput, type LaunchPlan, type LaunchResult, type Stage, type Stream } from "./launch-shared";
+import { beginJob, isCancelled } from "./cancel";
 
 export * from "./launch-shared";
 
@@ -140,6 +141,7 @@ export const planBusy = () => busy;
 export async function createPlan(input: LaunchInput, name?: string, previousId?: string): Promise<LaunchPlan | null> {
   if (busy) return null;
   busy = true;
+  beginJob("plan");
   try {
     const now = new Date();
     const plan: LaunchPlan = { id: `${now.toISOString().replace(/[:.]/g, "-")}_plan`, createdAt: now.toISOString(), input, state: "running" };
@@ -413,7 +415,7 @@ export async function runPlan(plan: LaunchPlan) {
   try {
     const previous = plan.previousId ? await getPlan(plan.previousId) : null;
     const report = await getLatestReport();
-    const { data } = await runClaudeResearch({ system: SYSTEM, prompt: await prompt(plan.input, previous), schema: SCHEMA, model: MODEL, timeoutMs: TIMEOUT_MS });
+    const { data } = await runClaudeResearch({ system: SYSTEM, prompt: await prompt(plan.input, previous), schema: SCHEMA, model: MODEL, timeoutMs: TIMEOUT_MS, job: "plan" });
     const result = normalize(data, plan.input);
     if (!result.headline || !result.schedule.length) throw new Error("The plan came back incomplete");
     // Carry ticks over from the plan being refreshed where the same step is still in it.
@@ -427,7 +429,7 @@ export async function runPlan(plan: LaunchPlan) {
     const message = err instanceof Error ? err.message : String(err);
     console.error("[launch] plan failed:", message);
     await save({ ...(await latest(plan)), state: "failed", finishedAt: new Date().toISOString(), error: message }).catch(() => {});
-    notify("Launch plan didn't finish", message.slice(0, 160), `/launch?id=${plan.id}`);
+    if (!isCancelled(err)) notify("Launch plan didn't finish", message.slice(0, 160), `/launch?id=${plan.id}`);
   } finally {
     busy = false;
   }

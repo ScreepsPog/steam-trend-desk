@@ -160,6 +160,8 @@ export interface RunStatus {
   finishedAt?: string;
   error?: string;
   lastReportId?: string;
+  /** The last run was cancelled by the owner (state is then "idle"). */
+  cancelled?: boolean;
   /** Process id of the server running the research. Runs happen inside the server, so a "running"
    * status written by a different server process is left over from one that was closed mid-run. */
   pid?: number;

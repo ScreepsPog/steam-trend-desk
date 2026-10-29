@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
   return check ? NextResponse.json(check) : NextResponse.json({ error: "Not found" }, { status: 404 });
 }
 
-/** POST — start a check. Same optional passcode as the Update button. */
+/** POST — start a check. Same optional passcode as the New report button. */
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as { passcode?: string; input?: unknown; name?: unknown };
   const passcode = process.env.UPDATE_PASSCODE;

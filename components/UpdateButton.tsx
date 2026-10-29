@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import CancelRun from "@/components/CancelRun";
 import type { RunStatus } from "@/lib/types";
 
 type Status = RunStatus & { passcodeRequired?: boolean; claude?: { ok: boolean; message?: string } };
@@ -29,6 +30,7 @@ export default function UpdateButton({ initial, currentReportId }: { initial: St
     setStatus(next);
     if (next.state !== "running") {
       if (next.state === "failed") setMessage(`Research failed: ${next.error ?? "unknown error"}`);
+      else if (next.cancelled) setMessage("Research cancelled. The report wasn't changed.");
       else if (next.lastReportId && next.lastReportId !== currentReportId) {
         setMessage("New report ready.");
         router.push("/");
@@ -64,7 +66,7 @@ export default function UpdateButton({ initial, currentReportId }: { initial: St
     setMessage(null);
     let passcode: string | undefined;
     if (status.passcodeRequired) {
-      passcode = window.prompt("Passcode to run a new research update:") ?? undefined;
+      passcode = window.prompt("Passcode to start a new report:") ?? undefined;
       if (!passcode) return;
     }
     const res = await fetch("/api/research", {
@@ -86,6 +88,7 @@ export default function UpdateButton({ initial, currentReportId }: { initial: St
 
   return (
     <div className="update">
+      <div className="update-row">
       <button
         className="update-btn"
         onClick={start}
@@ -99,17 +102,19 @@ export default function UpdateButton({ initial, currentReportId }: { initial: St
           </>
         ) : (
           <>
-            <span aria-hidden>↻</span> Update now
+            <span aria-hidden>+</span> New report
           </>
         )}
       </button>
+      {running && <CancelRun job="report" onCancelled={poll} />}
+      </div>
       <p className="update-note" role="status" aria-live="polite">
         {running
           ? `${status.origin === "scheduled" ? "Daily research started automatically. " : ""}${step}. Runs take about 3–8 minutes; you can close this window.`
           : message ??
             (status.claude?.ok === false
               ? "Claude Code needs to be signed in first (see the note below)."
-              : "Runs fresh research with Claude Code on your Claude subscription.")}
+              : "Researches a fresh report with Claude Code on your Claude subscription (3–8 minutes).")}
       </p>
     </div>
   );

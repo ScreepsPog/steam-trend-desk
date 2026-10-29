@@ -7,6 +7,7 @@ import { notify } from "./notify";
 import { scrubReport } from "./scrub";
 import { getWatchlist, type WatchItem } from "./watchlist";
 import { getWeek, isWeekId, prevWeek, thisWeek, weekContext, weekEnd, type WeekStats } from "./weekly";
+import { beginJob } from "./cancel";
 
 const nextWeekOf = (week: string) => new Date(Date.parse(`${week}T12:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
 
@@ -284,6 +285,7 @@ export const reviewBusy = () => busy;
 export function claimReview() {
   if (busy) return false;
   busy = true;
+  beginJob("review");
   return true;
 }
 
@@ -295,7 +297,7 @@ export async function runReview(week: string) {
     const stats = await getWeek(week);
     if (stats.days.length < MIN_DAYS) throw new Error(`This week has only ${stats.days.length} daily report${stats.days.length === 1 ? "" : "s"}; a review needs ${MIN_DAYS}.`);
     const planIds = (await planCheckins(week)).map((p) => p.id);
-    const { data } = await runClaudeResearch({ system: SYSTEM, prompt: await prompt(stats), schema: SCHEMA, model: MODEL, timeoutMs: TIMEOUT_MS });
+    const { data } = await runClaudeResearch({ system: SYSTEM, prompt: await prompt(stats), schema: SCHEMA, model: MODEL, timeoutMs: TIMEOUT_MS, job: "review" });
     const result = normalize(data, planIds);
     if (!result.headline) throw new Error("The review came back incomplete");
     await save({ ...started, state: "done", finishedAt: new Date().toISOString(), result });

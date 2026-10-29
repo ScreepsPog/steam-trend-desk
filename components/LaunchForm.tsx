@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DEMO, FOCUS, GRANULARITY, STAGES, STEAM_PAGE, type Granularity } from "@/lib/launch-shared";
+import CancelRun from "@/components/CancelRun";
 
 /** The launch plan form: the project, where it stands, and how detailed the plan should be. */
 
@@ -331,6 +332,7 @@ export default function LaunchForm({
             "Make the plan"
           )}
         </button>
+        {busy && <CancelRun job="plan" />}
         <p className="update-note" role="status" aria-live="polite">
           {error ?? disabledReason ?? (busy ? "You can leave this page; you'll get a notification when it's ready." : "")}
         </p>

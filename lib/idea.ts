@@ -10,6 +10,7 @@ import { LEVELS, type Level } from "./china-shared";
 import { scrubReport } from "./scrub";
 import { getLatestReport } from "./storage";
 import type { Report, Verdict } from "./types";
+import { beginJob, isCancelled } from "./cancel";
 
 /**
  * "Check my idea": scores one game idea against the latest report through the same
@@ -149,6 +150,7 @@ export const ideaBusy = () => busy;
 export async function createIdea(input: IdeaInput, name?: string): Promise<IdeaCheck | null> {
   if (busy) return null;
   busy = true;
+  beginJob("idea");
   try {
     const now = new Date();
     const check: IdeaCheck = { id: `${now.toISOString().replace(/[:.]/g, "-")}_idea`, createdAt: now.toISOString(), input, state: "running" };
@@ -311,7 +313,7 @@ export async function runIdea(check: IdeaCheck) {
     const measured = await getComparables(check.input, new Date().toISOString())
       .then(comparablesContext)
       .catch(() => "");
-    const { data } = await runClaudeResearch({ system: SYSTEM, prompt: prompt(check.input, report, measured, await chinaBrief().catch(() => "")), schema: SCHEMA, model: MODEL, timeoutMs: TIMEOUT_MS });
+    const { data } = await runClaudeResearch({ system: SYSTEM, prompt: prompt(check.input, report, measured, await chinaBrief().catch(() => "")), schema: SCHEMA, model: MODEL, timeoutMs: TIMEOUT_MS, job: "idea" });
     const result = normalize(data);
     if (!result.headline) throw new Error("The check came back incomplete");
     await save({ ...(await latest(check)), state: "done", finishedAt: new Date().toISOString(), result, reportId: report.id });
@@ -320,7 +322,7 @@ export async function runIdea(check: IdeaCheck) {
     const message = err instanceof Error ? err.message : String(err);
     console.error("[idea] check failed:", message);
     await save({ ...(await latest(check)), state: "failed", finishedAt: new Date().toISOString(), error: message }).catch(() => {});
-    notify("Idea check didn't finish", message.slice(0, 160), `/idea?id=${check.id}`);
+    if (!isCancelled(err)) notify("Idea check didn't finish", message.slice(0, 160), `/idea?id=${check.id}`);
   } finally {
     busy = false;
   }

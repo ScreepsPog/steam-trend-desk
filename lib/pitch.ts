@@ -14,6 +14,7 @@ import { getLatestReport } from "./storage";
 import type { Report } from "./types";
 import { dayOf, getWeek, isWeekId, prevWeek, thisWeek, weekContext, weekEnd } from "./weekly";
 import { getReview, MIN_DAYS } from "./weekly-review";
+import { beginJob } from "./cancel";
 
 /**
  * Game ideas: an idea of the day (after the daily report) and several ideas of the week (after the
@@ -163,6 +164,7 @@ export async function canWrite(kind: PitchKind, date: string): Promise<StartChec
 export function claimPitch() {
   if (busy) return false;
   busy = true;
+  beginJob("pitch");
   return true;
 }
 
@@ -466,6 +468,7 @@ export async function runPitch(kind: PitchKind, date: string) {
       schema: SCHEMA,
       model: kind === "daily" ? MODEL : WEEKLY_MODEL,
       ...(kind === "daily" ? DAILY : WEEKLY),
+      job: "pitch",
     });
     const result = normalize(data, kind, dailyIds);
     if (!result.ideas.length) throw new Error("The ideas came back incomplete");

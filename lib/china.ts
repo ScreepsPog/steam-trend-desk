@@ -10,6 +10,7 @@ import type { Category, MarketApp, Report } from "./types";
 import { isWeekId, prevWeek, thisWeek } from "./weekly";
 import { EVENT_KINDS, getReview } from "./weekly-review";
 import { LEVELS, type Level } from "./china-shared";
+import { beginJob } from "./cancel";
 
 /**
  * The China page: Steam's Chinese-speaking players, for a solo Western indie developer.
@@ -259,6 +260,7 @@ export const chinaBusy = () => busy;
 export function claimChina() {
   if (busy) return false;
   busy = true;
+  beginJob("china");
   return true;
 }
 
@@ -404,7 +406,7 @@ export async function runChina(week: string) {
     const report = await getLatestReport();
     const measured = await getChinaMeasured(new Date().toISOString(), report.categories ?? []).then(chinaMeasuredContext).catch(() => "");
     const previous = (await latestChina())?.result;
-    const { data } = await runClaudeResearch({ system: SYSTEM, prompt: await prompt(week, report, measured, previous), schema: schema(), model: MODEL, timeoutMs: TIMEOUT_MS, maxTurns: 120 });
+    const { data } = await runClaudeResearch({ system: SYSTEM, prompt: await prompt(week, report, measured, previous), schema: schema(), model: MODEL, timeoutMs: TIMEOUT_MS, maxTurns: 120, job: "china" });
     const result = normalize(data);
     if (!result.headline) throw new Error("The China research came back incomplete");
     await save({ ...started, state: "done", finishedAt: new Date().toISOString(), result });

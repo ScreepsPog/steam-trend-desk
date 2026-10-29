@@ -292,6 +292,7 @@ export async function runResearch(origin: "manual" | "scheduled"): Promise<Repor
     prompt: researchPrompt(charts, market, prev, measured),
     schema: REPORT_SCHEMA,
     model: MODEL,
+    job: "report",
   });
   const draft = scrubReport(normalize(data as Draft));
   if (!draft.headline || draft.sections.length === 0) throw new Error("Report came back incomplete");

@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { getSavedToken, savedTokenInfo } from "./claude-token";
+import { checkCancelled, trackProcess, untrackProcess, type Job } from "./cancel";
 
 /**
  * Runs research through the Claude Code CLI installed on this PC, signed in with
@@ -68,12 +69,13 @@ function cliEnv(token: string | null) {
 /** Quote one argument for cmd.exe (only used for the claude.cmd fallback, with simple args). */
 const cmdQuote = (a: string) => (/^[\w.,:\\/=-]+$/.test(a) ? a : `"${a.replace(/"/g, '""')}"`);
 
-async function run(cli: Cli, args: string[], opts: { input?: string; cwd?: string; timeoutMs: number }) {
+async function run(cli: Cli, args: string[], opts: { input?: string; cwd?: string; timeoutMs: number; job?: Job }) {
   const env = cliEnv(await getSavedToken());
   return new Promise<{ code: number | null; stdout: string; stderr: string; timedOut: boolean }>((resolve, reject) => {
     const child = cli.shell
       ? spawn([cmdQuote(cli.command), ...args.map(cmdQuote)].join(" "), { shell: true, cwd: opts.cwd, env, windowsHide: true })
       : spawn(cli.command, args, { cwd: opts.cwd, env, windowsHide: true });
+    trackProcess(opts.job, child.pid);
     let stdout = "";
     let stderr = "";
     let timedOut = false;
@@ -85,10 +87,12 @@ async function run(cli: Cli, args: string[], opts: { input?: string; cwd?: strin
     child.stderr.on("data", (d) => (stderr += d));
     child.on("error", (e) => {
       clearTimeout(timer);
+      untrackProcess(opts.job);
       reject(e);
     });
     child.on("close", (code) => {
       clearTimeout(timer);
+      untrackProcess(opts.job);
       resolve({ code, stdout, stderr, timedOut });
     });
     child.stdin.end(opts.input ?? "");
@@ -179,8 +183,12 @@ export async function runClaudeResearch(opts: {
   timeoutMs?: number;
   /** Agent turns allowed (each search or fetch is one); default 60. */
   maxTurns?: number;
+  /** Which kind of run this is, so it can be cancelled (lib/cancel.ts). */
+  job?: Job;
 }): Promise<{ data: unknown; turns?: number; durationMs?: number }> {
+  checkCancelled(opts.job);
   const ready = await checkClaude(true);
+  checkCancelled(opts.job);
   if (!ready.ok) throw new Error(ready.message ?? "Claude Code isn't ready");
   const cli = findClaude()!;
 
@@ -212,11 +220,12 @@ export async function runClaudeResearch(opts: {
   if (useSchemaFlag) args.push("--json-schema", schemaJson);
 
   const timeoutMs = opts.timeoutMs ?? 20 * 60_000;
-  const res = await run(cli, args, { input: prompt, cwd: workDir, timeoutMs }).finally(() => {
+  const res = await run(cli, args, { input: prompt, cwd: workDir, timeoutMs, job: opts.job }).finally(() => {
     try {
       rmSync(workDir, { recursive: true, force: true });
     } catch {}
   });
+  checkCancelled(opts.job);
   if (res.timedOut) throw new Error(`Claude Code took longer than ${Math.round(timeoutMs / 60_000)} minutes and was stopped`);
 
   let out: CliResult;

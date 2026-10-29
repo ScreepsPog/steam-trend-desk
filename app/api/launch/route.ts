@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
   return plan ? NextResponse.json(plan) : NextResponse.json({ error: "Not found" }, { status: 404 });
 }
 
-/** POST — start a plan (or a refresh of one, with previousId). Same optional passcode as the Update button. */
+/** POST — start a plan (or a refresh of one, with previousId). Same optional passcode as the New report button. */
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as { passcode?: string; input?: unknown; name?: unknown; previousId?: unknown };
   const passcode = process.env.UPDATE_PASSCODE;

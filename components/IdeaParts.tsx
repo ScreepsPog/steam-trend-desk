@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import CancelRun from "@/components/CancelRun";
 
 /** Interactive pieces of the game ideas page (app/ideas): writing ideas now, and 👍/👎 with a reason. */
 
@@ -56,6 +57,7 @@ export function PitchRunner({ kind, week, id, running, label, note, passcodeRequ
           label
         )}
       </button>
+      {pending && <CancelRun job="pitch" />}
       <p className="update-note" role="status" aria-live="polite">
         {error ?? disabledReason ?? (pending ? note : "")}
       </p>

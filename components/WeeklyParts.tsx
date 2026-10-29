@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Verdict } from "@/lib/types";
+import CancelRun from "@/components/CancelRun";
 
 /**
  * Interactive pieces of the weekly review (app/weekly): the Daily/Weekly switch, the week picker,
@@ -108,6 +109,7 @@ export function ReviewRunner({ week, running, label, passcodeRequired, disabledR
           label
         )}
       </button>
+      {pending && <CancelRun job="review" />}
       <p className="update-note" role="status" aria-live="polite">
         {error ?? disabledReason ?? (pending ? "Takes about 5–10 minutes on your Claude subscription. You can leave this page." : "")}
       </p>

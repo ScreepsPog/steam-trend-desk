@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ ok: true, busy: followupsBusy() });
 }
 
-/** POST { week } — write (or rewrite) a week's review now. Same optional passcode as the Update button. */
+/** POST { week } — write (or rewrite) a week's review now. Same optional passcode as the New report button. */
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as { week?: unknown; passcode?: string };
   const passcode = process.env.UPDATE_PASSCODE;

@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
 /**
  * POST { kind: "daily" } — write today's idea now (when there is none or it failed).
  * POST { kind: "weekly", week } — write a week's ideas now (needs 3+ daily reports in the week).
- * Same optional passcode as the Update button.
+ * Same optional passcode as the New report button.
  */
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as { kind?: unknown; week?: unknown; passcode?: string };

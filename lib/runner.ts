@@ -3,6 +3,7 @@ import { notify } from "./notify";
 import { runResearch } from "./research";
 import { getStatus, saveReport, setStatus } from "./storage";
 import type { RunStatus } from "./types";
+import { beginJob, isCancelled } from "./cancel";
 
 /** A run older than this is treated as dead (Claude Code is stopped after 20 min). */
 const STALE_MS = 25 * 60 * 1000;
@@ -24,6 +25,7 @@ let slotTaken = false;
 export function claimRunSlot(): boolean {
   if (slotTaken) return false;
   slotTaken = true;
+  beginJob("report");
   return true;
 }
 
@@ -57,9 +59,14 @@ export async function executeRun(origin: "manual" | "scheduled") {
     notify("New Steam report ready", firstSentence(report.headline));
     return report;
   } catch (err) {
+    const prev = await getStatus();
+    if (isCancelled(err)) {
+      console.log("[research] run cancelled");
+      await setStatus({ state: "idle", origin, startedAt, finishedAt: new Date().toISOString(), lastReportId: prev.lastReportId, cancelled: true });
+      return null;
+    }
     const message = err instanceof Error ? err.message : String(err);
     console.error("[research] run failed:", message);
-    const prev = await getStatus();
     await setStatus({ state: "failed", origin, startedAt, finishedAt: new Date().toISOString(), error: message, lastReportId: prev.lastReportId });
     notify("Steam research didn't finish", firstSentence(message));
     return null;

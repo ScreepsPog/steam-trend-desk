@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import CancelRun from "@/components/CancelRun";
 
 /** Starts the China research and refreshes the page when it's written (app/china). */
 export function ChinaRunner({ running, label, passcodeRequired, disabledReason }: { running: boolean; label: string; passcodeRequired: boolean; disabledReason?: string }) {
@@ -53,6 +54,7 @@ export function ChinaRunner({ running, label, passcodeRequired, disabledReason }
           label
         )}
       </button>
+      {pending && <CancelRun job="china" />}
       <p className="update-note" role="status" aria-live="polite">
         {error ?? disabledReason ?? (pending ? "About 10–20 minutes on your Claude subscription. You can leave this page." : "")}
       </p>

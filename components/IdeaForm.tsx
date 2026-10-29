@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import CancelRun from "@/components/CancelRun";
 
 /** The "Check my idea" form. Starts a check, then polls until it finishes and shows the result. */
 
@@ -152,6 +153,7 @@ export default function IdeaForm({
             "Check this idea"
           )}
         </button>
+        {busy && <CancelRun job="idea" />}
         <p className="update-note" role="status" aria-live="polite">
           {error ?? disabledReason ?? (busy ? "You can leave this page; you'll get a notification when it's ready." : "")}
         </p>
