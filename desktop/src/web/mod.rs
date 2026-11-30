@@ -4,14 +4,21 @@
 //! less, until only research runs use it.
 
 pub mod art;
+pub mod china_data;
+pub mod china_page;
 pub mod dates;
 pub mod history;
+pub mod ideas_page;
 pub mod layout;
+pub mod measured;
 pub mod monthly_page;
+pub mod parts;
 pub mod period;
+pub mod report_parts;
 pub mod reports;
 pub mod text;
 pub mod trends_page;
+pub mod weekly_page;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -90,17 +97,19 @@ fn serve(front: &Front, req: Request, url: &str) {
     let get = matches!(req.method(), Method::Get | Method::Head);
     let no_store = [("Cache-Control", "no-store")];
     match (get, path) {
-        (true, "/trends") | (true, "/monthly") => {
+        (true, "/trends") | (true, "/monthly") | (true, "/weekly") | (true, "/ideas") | (true, "/china") => {
             // Next.js's own links ask for a page's data (RSC) or prefetch it; a reply that isn't Next.js data
             // makes the router load the page normally, from here.
             if req.headers().iter().any(|h| h.field.equiv("RSC")) {
                 return respond(req, 200, "text/plain; charset=utf-8", vec![], &no_store);
             }
             let page = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                if path == "/trends" {
-                    trends_page::render(&front.store, query)
-                } else {
-                    monthly_page::render(&front.store, query)
+                match path {
+                    "/trends" => trends_page::render(&front.store, query),
+                    "/weekly" => weekly_page::render(&front.store, query),
+                    "/ideas" => ideas_page::render(&front.store, query),
+                    "/china" => china_page::render(&front.store, query),
+                    _ => monthly_page::render(&front.store, query),
                 }
             }));
             match page {

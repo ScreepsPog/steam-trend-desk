@@ -1,6 +1,6 @@
 [package]
 name = "steam-trend-desk"
-version = "3.0.0"
+version = "3.1.0"
 description = "Steam Trend Desk desktop app"
 edition = "2021"
 
@@ -16,6 +16,9 @@ ureq = { version = "2", default-features = false, features = ["tls", "native-cer
 maud = "0.27.0"
 tiny_http = "0.12.0"
 fancy-regex = "0.20.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_SystemInformation", "Win32_Foundation"] }
 
 [profile.release]
 opt-level = "s"

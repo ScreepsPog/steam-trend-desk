@@ -410,3 +410,27 @@ pub fn this_month() -> String {
 pub fn get_month(store: &Store, month: &str) -> PeriodStats {
     compare_periods(store, &dates::month_start(month), &dates::month_end(month), &dates::month_start(&dates::prev_month(month)))
 }
+
+// ---- lib/weekly.ts (weeks run Monday to Sunday, Pacific) ----
+
+pub fn this_week() -> String {
+    dates::week_of(&dates::pacific_day(dates::now_ms()))
+}
+
+pub fn is_week_id(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() == 10 && b[4] == b'-' && b[7] == b'-' && s.bytes().enumerate().all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit()) && dates::week_of(s) == s
+}
+
+/// Weeks with at least one daily report, newest first.
+pub fn list_weeks(store: &Store) -> Vec<String> {
+    let mut weeks: Vec<String> = store.list_all().into_iter().filter(|s| s.origin != "seed").map(|s| dates::week_of(&day_of(&s.generated_at))).collect();
+    weeks.sort();
+    weeks.dedup();
+    weeks.reverse();
+    weeks
+}
+
+pub fn get_week(store: &Store, week: &str) -> PeriodStats {
+    compare_periods(store, week, &dates::add_days(week, 6), &dates::add_days(week, -7))
+}

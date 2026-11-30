@@ -82,14 +82,37 @@ pub struct Category {
     pub steam_tags: Option<Vec<String>>,
 }
 
+/// Chinese-language data from Valve's store APIs (MarketApp.zh).
+#[derive(Clone, Debug, Default)]
+pub struct Zh {
+    pub supported: Option<bool>,
+    pub reviews: Option<f64>,
+    pub total: Option<f64>,
+    pub positive: Option<f64>,
+    pub price_cn: Option<String>,
+}
+
+/// The store page's AI Generated Content Disclosure (MarketApp.ai, lib/ai.ts).
+#[derive(Clone, Debug, Default)]
+pub struct Ai {
+    pub disclosed: bool,
+    pub uses: Vec<String>,
+    pub level: String,
+    pub text: Option<String>,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct App {
     pub appid: i64,
     pub name: String,
     pub price: Option<String>,
     pub released: Option<String>,
+    pub coming_soon: bool,
     pub reviews: Option<f64>,
+    pub positive_pct: Option<f64>,
     pub tags: Vec<String>,
+    pub zh: Option<Zh>,
+    pub ai: Option<Ai>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -146,8 +169,23 @@ fn app_of(v: &Value) -> Option<App> {
         name: s(v, "name").unwrap_or_default(),
         price: s(v, "price"),
         released: s(v, "released"),
+        coming_soon: v.get("comingSoon").and_then(Value::as_bool).unwrap_or(false),
         reviews: num(v, "reviews"),
+        positive_pct: num(v, "positivePct"),
         tags: strings(v, "tags").unwrap_or_default(),
+        zh: v.get("zh").filter(|z| z.is_object()).map(|z| Zh {
+            supported: z.get("supported").and_then(Value::as_bool),
+            reviews: num(z, "reviews"),
+            total: num(z, "total"),
+            positive: num(z, "positive"),
+            price_cn: s(z, "priceCN"),
+        }),
+        ai: v.get("ai").filter(|a| a.is_object()).map(|a| Ai {
+            disclosed: a.get("disclosed").and_then(Value::as_bool).unwrap_or(false),
+            uses: strings(a, "uses").unwrap_or_default(),
+            level: s(a, "level").unwrap_or_default(),
+            text: s(a, "text"),
+        }),
     })
 }
 
@@ -225,6 +263,16 @@ impl Store {
             .unwrap_or_default();
         ids.sort();
         ids
+    }
+
+    /// The newest readable report, else the seed (lib/storage.ts getLatestReport).
+    pub fn latest(&self) -> Option<Arc<Report>> {
+        for id in self.ids().into_iter().rev() {
+            if let Some(r) = self.get(&id) {
+                return Some(r);
+            }
+        }
+        self.seed()
     }
 
     /// Every saved report, newest first, plus the seed (lib/storage.ts listAllReports).

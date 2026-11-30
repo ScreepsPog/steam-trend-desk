@@ -3,170 +3,17 @@
 //! Saved reports only, plus Steam's store API for the art.
 
 use maud::{html, Markup};
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
 use super::art::{get_art, Art};
 use super::dates::{self, month_label, short_day};
 use super::layout::page;
-use super::period::{get_month, list_months, this_month, BoardRow, Dir, ShareMove, TagMove};
+use super::parts::{board_move, momentum_chart, picker, report_switch, share_dumbbell, watch_star};
+use super::period::{get_month, list_months, this_month};
 use super::reports::Store;
-use super::text::{fmt_int, js_num, js_round, to_fixed};
-use super::trends_page::{pill, steamdb_app};
-
-fn report_switch(active: &str) -> Markup {
-    html! {
-        nav.rs-switch aria-label="Report view" {
-            @for (href, id, label) in [("/", "daily", "Daily"), ("/weekly", "weekly", "Weekly"), ("/monthly", "monthly", "Monthly")] {
-                @if id == active { a.on href=(href) aria-current="page" { (label) } } @else { a href=(href) { (label) } }
-            }
-        }
-    }
-}
-
-fn month_picker(month: &str, months: &[String]) -> Markup {
-    let i = months.iter().position(|m| m == month);
-    let older = match i {
-        Some(i) => months.get(i + 1),
-        None => months.first(),
-    };
-    let newer = match i {
-        Some(i) if i > 0 => months.get(i - 1),
-        _ => None,
-    };
-    let go = |m: Option<&String>| m.map(|m| format!("/monthly?month={}", m));
-    html! {
-        div.wk-picker {
-            button.chip type="button" data-href=[go(older)] disabled[older.is_none()] aria-label="Previous month" { "‹" }
-            label.sr-only for="mo-select" { "Month" }
-            select id="mo-select" data-go="/monthly?month=" {
-                @if !months.iter().any(|m| m == month) { option value=(month) selected { (month_label(month, false)) } }
-                @for m in months { option value=(m) selected[m == month] { (month_label(m, false)) } }
-            }
-            button.chip type="button" data-href=[go(newer)] disabled[newer.is_none()] aria-label="Next month" { "›" }
-        }
-    }
-}
-
-fn watch_star(label: &str, appid: i64, watched: bool) -> Markup {
-    let data = json!({ "type": "game", "label": label, "appid": appid }).to_string();
-    html! {
-        button type="button" class=(if watched { "watch-star on" } else { "watch-star" }) data-watch=(data) aria-pressed=(if watched { "true" } else { "false" })
-            title=(if watched { format!("Stop following {}", label) } else { format!("Follow {} in the weekly review", label) }) {
-            svg viewBox="0 0 16 16" aria-hidden="true" { path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z" {} }
-            span.sr-only { (if watched { "Following" } else { "Follow" }) }
-        }
-    }
-}
-
-fn board_move(rows: &[BoardRow], days: &[String], split: usize, labels: [String; 2], steady_label: &str) -> Markup {
-    let n = rows.first().map(|r| r.cells.len()).unwrap_or(days.len());
-    let cols = format!("grid-template-columns:repeat({}, minmax(0, 1fr))", n);
-    html! {
-        div class=(if n > 20 { "wk-board long" } else { "wk-board" }) {
-            div.wk-board-head aria-hidden="true" style=(format!("grid-template-columns:minmax(120px, 230px) minmax(0, {}fr) minmax(0, {}fr) minmax(190px, auto)", split, n - split)) {
-                span {}
-                span.wk-half { (labels[0]) }
-                span.wk-half { (labels[1]) }
-                span {}
-            }
-            @for r in rows {
-                div.wk-board-row {
-                    span.wk-board-name title=(r.name) { (r.name) }
-                    span.wk-cells style=(cols) role="img" aria-label=(format!("{}: {} at the end of the earlier period, {} now", r.name, r.before.map(|v| v.label()).unwrap_or("not on board"), r.after.map(|v| v.label()).unwrap_or("not on board"))) {
-                        @for (i, c) in r.cells.iter().enumerate() {
-                            @let sp = if i == split { " split" } else { "" };
-                            i class=(match c { Some(v) => format!("wk-cell v-{}{}", v.id(), sp), None => format!("wk-cell none{}", sp) })
-                              title=(format!("{}: {}", days.get(i).map(String::as_str).unwrap_or(""), c.map(|v| v.label()).unwrap_or("no report or not on board"))) {}
-                        }
-                    }
-                    span.wk-board-end {
-                        @if r.dir == Dir::Same {
-                            @if let Some(a) = r.after {
-                                (pill(a))
-                                @if r.steady { span.muted.wk-steady { (steady_label) } }
-                            }
-                        } @else {
-                            @let dir = match r.dir { Dir::Up => "up", Dir::Down => "down", Dir::New => "new", Dir::Gone => "gone", Dir::Same => "same" };
-                            span class=(format!("wk-dir {}", dir)) aria-hidden="true" { (if matches!(r.dir, Dir::Up | Dir::New) { "▲" } else { "▼" }) }
-                            @if let Some(b) = r.before { (pill(b)) } @else { span.muted { "new" } }
-                            span.muted { "→" }
-                            @if let Some(a) = r.after { (pill(a)) } @else { span.muted { "off the board" } }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-fn signed(x: f64) -> String {
-    format!("{}{}%", if x >= 0.0 { "+" } else { "" }, js_num(js_round(x * 100.0)))
-}
-
-fn momentum_chart(rows: &[TagMove], watched: &[String], period: &str) -> Markup {
-    if rows.is_empty() {
-        return html! { p.muted { (format!("Not enough releases sighted in both {}s to compare tags yet.", period)) } };
-    }
-    let shown: Vec<&TagMove> = if rows.len() > 12 { rows[..6].iter().chain(rows[rows.len() - 6..].iter()).collect() } else { rows.iter().collect() };
-    let max = shown.iter().map(|r| r.change.abs()).fold(0.1, f64::max);
-    html! {
-        div.wk-div {
-            @for r in &shown {
-                @let w = (r.change.abs().min(max) / max) * 50.0;
-                div.wk-div-row title=(format!("{}: {} reviews/day this {} vs {} last {} ({} and {} releases)", r.tag, to_fixed(r.pace_now, 1), period, to_fixed(r.pace_prev, 1), period, r.n_now, r.n_prev)) {
-                    span.wk-div-label {
-                        (r.tag)
-                        @if watched.contains(&r.tag.to_lowercase()) { span.wk-watched aria-label="followed" { " ★" } }
-                    }
-                    span.wk-div-track {
-                        span.wk-div-mid aria-hidden="true" {}
-                        @if r.change >= 0.0 { span.wk-div-bar.up style=(format!("left:50%;width:{}%", js_num(w))) {} }
-                        @else { span.wk-div-bar.down style=(format!("right:50%;width:{}%", js_num(w))) {} }
-                    }
-                    span class=(format!("wk-div-val num {}", if r.change >= 0.0 { "up" } else { "down" })) { (signed(r.change)) }
-                }
-            }
-            p.lp-key {
-                span { i.wk-key.up {} (format!(" Faster than last {}", period)) }
-                span { i.wk-key.down {} " Slower" }
-                span { (format!("Median reviews per day since release, popular new indie releases with the tag (3+ each {})", period)) }
-            }
-        }
-    }
-}
-
-fn share_dumbbell(rows: &[ShareMove], period: &str) -> Markup {
-    if rows.is_empty() {
-        return html! { p.muted { (format!("No store data this {}.", period)) } };
-    }
-    let max = rows.iter().map(|r| r.now.max(r.prev)).fold(10.0, f64::max);
-    let x = |v: f64| format!("{}%", js_num((v / max) * 100.0));
-    html! {
-        div.wk-db {
-            @for r in rows {
-                @let (lo, hi) = (r.now.min(r.prev), r.now.max(r.prev));
-                div.wk-db-row title=(format!("{}: {}% this {}, {}% last {}", r.tag, to_fixed(r.now, 0), period, to_fixed(r.prev, 0), period)) {
-                    span.wk-db-label { (r.tag) }
-                    span.wk-db-track {
-                        span class=(if r.now >= r.prev { "wk-db-line up" } else { "wk-db-line down" }) style=(format!("left:{};width:calc({} - {})", x(lo), x(hi), x(lo))) {}
-                        i.wk-db-dot.prev style=(format!("left:{}", x(r.prev))) {}
-                        i.wk-db-dot.now style=(format!("left:{}", x(r.now))) {}
-                    }
-                    span.wk-db-val.num {
-                        (to_fixed(r.now, 0)) "%"
-                        span.muted { " " (if r.now - r.prev >= 0.0 { "+" } else { "−" }) (to_fixed((r.now - r.prev).abs(), 0)) }
-                    }
-                }
-            }
-            p.lp-key {
-                span { i.wk-db-dot.prev.static {} (format!(" Last {}", period)) }
-                span { i.wk-db-dot.now.static {} (format!(" This {}", period)) }
-                span { (format!("Share of popular new indie releases carrying the tag (average of the {}'s days)", period)) }
-            }
-        }
-    }
-}
+use super::text::{fmt_int, js_num, js_round};
+use super::trends_page::steamdb_app;
 
 fn thumb(art: &HashMap<i64, Art>, appid: i64, name: &str) -> Markup {
     match art.get(&appid).and_then(|a| a.capsule.as_ref()) {
@@ -234,7 +81,7 @@ pub fn render(store: &Store, query: &str) -> String {
                 (report_switch("monthly"))
             }
             div.wk-bar {
-                (month_picker(&month, &months))
+                (picker(&month, &months, "mo-select", "Month", "/monthly?month=", "month", |m| month_label(m, false), None))
                 span.muted.small-note {
                     (month_label(&month, false))
                     @if in_progress { " (so far)" }
@@ -279,7 +126,7 @@ pub fn render(store: &Store, query: &str) -> String {
                     section.panel id="board" {
                         h2 { "The board over two months" }
                         p.muted.small { "Each square is one day's verdict; the right end is where the category finished the month." }
-                        (board_move(&stats.board, &stats.calendar.iter().map(|d| short_day(d)).collect::<Vec<_>>(), stats.split, [short(&prev), short(&month)], "all month"))
+                        (board_move(&stats.board, &stats.calendar.iter().map(|d| short_day(d)).collect::<Vec<_>>(), stats.split, [&short(&prev), &short(&month)], "all month"))
                     }
                 }
                 div.grid-2.lp-two {
@@ -304,7 +151,7 @@ pub fn render(store: &Store, query: &str) -> String {
                                         (fmt_int(js_round(b.per_day) as i64)) "/day"
                                         span.muted { " +" (fmt_int(b.gained as i64)) }
                                     }
-                                    (watch_star(&b.name, b.appid, watched_games.contains(&b.appid)))
+                                    (watch_star("game", &b.name, Some(b.appid), watched_games.contains(&b.appid)))
                                 }
                             }
                         }
@@ -353,7 +200,7 @@ pub fn render(store: &Store, query: &str) -> String {
                                         (thumb(&art, m.appid, &m.name))
                                         a href=(steamdb_app(m.appid)) target="_blank" rel="noreferrer" { (m.name) }
                                         span.num.muted { (m.before.map(|b| format!("#{}", b)).unwrap_or_else(|| "new".into())) " → " (m.after.map(|a| format!("#{}", a)).unwrap_or_else(|| "off the list".into())) }
-                                        (watch_star(&m.name, m.appid, watched_games.contains(&m.appid)))
+                                        (watch_star("game", &m.name, Some(m.appid), watched_games.contains(&m.appid)))
                                     }
                                 }
                             }

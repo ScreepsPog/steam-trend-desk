@@ -56,7 +56,7 @@ pub fn build_vocab<'a>(apps: impl Iterator<Item = &'a App>) -> Vocab {
     v
 }
 
-fn named_tags(tags: &Option<Vec<String>>, vocab: &Vocab) -> Vec<String> {
+pub fn named_tags(tags: &Option<Vec<String>>, vocab: &Vocab) -> Vec<String> {
     let mut out: Vec<String> = vec![];
     for t in tags.iter().flatten() {
         if skip_tag(t) {
@@ -70,7 +70,7 @@ fn named_tags(tags: &Option<Vec<String>>, vocab: &Vocab) -> Vec<String> {
     out
 }
 
-fn match_tags(text: &str, vocab: &Vocab, max: usize) -> Vec<String> {
+pub fn match_tags(text: &str, vocab: &Vocab, max: usize) -> Vec<String> {
     let plain = format!(" {} ", key(text));
     let aliased = plain.replace(" deckbuilders ", " deckbuilding ").replace(" deckbuilder ", " deckbuilding ").replace(" point and click ", " point & click ");
     let found: Vec<String> = vocab
@@ -94,7 +94,7 @@ pub fn tags_for(name: &str, steam_tags: &Option<Vec<String>>, vocab: &Vocab) -> 
     }
 }
 
-fn has_any(tags: &[String]) -> impl Fn(&App) -> bool {
+pub fn has_any(tags: &[String]) -> impl Fn(&App) -> bool {
     let wanted: HashSet<String> = tags.iter().map(|t| key(t)).collect();
     move |a: &App| a.tags.iter().any(|t| wanted.contains(&key(t)))
 }

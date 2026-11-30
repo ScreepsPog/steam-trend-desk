@@ -16,6 +16,9 @@ pub fn css_file(name: &str) -> Option<&'static str> {
         "launch" => "app/launch/launch.css",
         "weekly" => "app/weekly/weekly.css",
         "monthly" => "app/monthly/monthly.css",
+        "idea" => "app/idea/idea.css",
+        "ideas" => "app/ideas/ideas.css",
+        "china" => "app/china/china.css",
         _ => return None,
     })
 }

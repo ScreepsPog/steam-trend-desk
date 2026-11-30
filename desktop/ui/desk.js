@@ -355,8 +355,213 @@
     });
   }
 
+  // ---- "Write…" research buttons (ReviewRunner, PitchRunner, ChinaRunner) ----
+  function runners() {
+    document.querySelectorAll("[data-runner]").forEach(function (box) {
+      var cfg;
+      try { cfg = JSON.parse(box.dataset.runner); } catch (e) { return; }
+      var btn = box.querySelector(".update-btn"), note = box.querySelector(".update-note");
+      var cancel = box.querySelector(".cancel-btn");
+      var timers = [];
+      function setNote(t) { note.textContent = t || ""; }
+      function cancelButton() {
+        if (cancel) return;
+        cancel = el("button", { type: "button", class: "cancel-btn", title: "Stop this research now. Usage already spent isn't refunded." }, ["Cancel"]);
+        btn.after(cancel);
+        wireCancel();
+      }
+      function wireCancel() {
+        if (!cancel) return;
+        cancel.addEventListener("click", function () {
+          cancel.disabled = true;
+          cancel.textContent = "Stopping…";
+          fetch("/api/cancel", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ job: cfg.job }) })
+            .then(function (r) { if (!r.ok) throw new Error(); }, function () { throw new Error(); })
+            .catch(function () { cancel.disabled = false; cancel.textContent = "Couldn't cancel, try again"; });
+        });
+      }
+      function pending() {
+        var started = Date.now();
+        btn.disabled = true;
+        var show = function () {
+          var s = Math.floor((Date.now() - started) / 1000);
+          btn.textContent = "";
+          btn.append(el("span", { class: "spinner", "aria-hidden": "true" }), " " + (cfg.verb || "Writing") + "… " + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"));
+        };
+        show();
+        cancelButton();
+        setNote(cfg.note);
+        timers.push(setInterval(show, 1000));
+        timers.push(setInterval(function () {
+          fetch(cfg.pollUrl, { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }, function () { return null; }).then(function (json) {
+            if (!json || json.busy) return;
+            var st = json[cfg.pollKey] && json[cfg.pollKey].state;
+            if (!st || st === "running") return;
+            timers.forEach(clearInterval);
+            location.reload();
+          });
+        }, 5000));
+      }
+      btn.addEventListener("click", function () {
+        setNote("");
+        var passcode;
+        if (cfg.passcode) { passcode = window.prompt(cfg.prompt) || undefined; if (!passcode) return; }
+        var body = Object.assign({}, cfg.startBody, { passcode: passcode });
+        fetch(cfg.startUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
+          .then(function (res) {
+            if (!res.ok) return setNote(res.j.error || "Couldn't start (" + res.status + ")");
+            pending();
+          }, function () { setNote("Couldn't start. Try again."); });
+      });
+      wireCancel();
+      if (cfg.running) pending();
+    });
+  }
+
+  // ---- 👍/👎 with a reason on game ideas (components/IdeaParts.tsx IdeaReact) ----
+  var THUMB = "M2 7h2.5v7H2zM6 14V7l3-5c1 0 1.8.8 1.6 1.8L10 6.5h3.4c.9 0 1.5.8 1.3 1.7l-1.1 4.7c-.2.7-.8 1.1-1.5 1.1z";
+  function reactions() {
+    document.querySelectorAll("[data-react]").forEach(function (box) {
+      var cfg;
+      try { cfg = JSON.parse(box.dataset.react); } catch (e) { return; }
+      var reaction = cfg.reaction || null, why = cfg.why || "", saved = cfg.why || "", state = "idle";
+      var up = box.querySelector(".gi-up"), down = box.querySelector(".gi-down");
+      var form = null, input = null, save = null, err = null;
+      function send(next, reason) {
+        state = "saving"; render();
+        fetch("/api/ideas", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: cfg.id, index: cfg.index, reaction: next, why: reason }) })
+          .then(function (r) { if (!r.ok) throw new Error(); state = "idle"; saved = reason; render(); })
+          .catch(function () { state = "error"; render(); });
+      }
+      function render() {
+        box.className = "gi-react" + (reaction ? " on-" + reaction : "");
+        up.className = "chip gi-up" + (reaction === "up" ? " picked" : "");
+        up.setAttribute("aria-pressed", String(reaction === "up"));
+        down.className = "chip gi-down" + (reaction === "down" ? " picked" : "");
+        down.setAttribute("aria-pressed", String(reaction === "down"));
+        form = box.querySelector("form.gi-why");
+        if (reaction && !form) {
+          var fid = "why-" + cfg.id + "-" + cfg.index;
+          input = el("input", { id: fid, maxlength: "300" });
+          input.value = why;
+          input.addEventListener("input", function () { why = input.value; render(); });
+          save = el("button", { type: "submit", class: "chip" });
+          form = el("form", { class: "gi-why" }, [el("label", { class: "sr-only", for: fid }, ["Why"]), input, save]);
+          form.addEventListener("submit", function (e) { e.preventDefault(); send(reaction, why); });
+          down.after(form);
+        } else if (!reaction && form) {
+          form.remove(); form = null;
+        }
+        if (form) {
+          input = form.querySelector("input"); save = form.querySelector("button");
+          input.placeholder = reaction === "up" ? "What do you like about it? (optional, steers the next ideas)" : "What puts you off? (optional, steers the next ideas)";
+          save.disabled = state === "saving" || why.trim() === saved.trim();
+          save.textContent = why.trim() && why.trim() === saved.trim() ? "Saved" : "Save";
+        }
+        err = box.querySelector(".lp-save-err");
+        if (state === "error" && !err) box.append(el("span", { class: "lp-save-err" }, ["Couldn't save. Try again."]));
+        else if (state !== "error" && err) err.remove();
+      }
+      function pick(r) {
+        var next = reaction === r ? null : r;
+        reaction = next;
+        if (!next) why = "";
+        render();
+        send(next, next ? why : "");
+      }
+      up.addEventListener("click", function () { pick("up"); });
+      down.addEventListener("click", function () { pick("down"); });
+      var f0 = box.querySelector("form.gi-why");
+      if (f0) {
+        input = f0.querySelector("input");
+        input.addEventListener("input", function () { why = input.value; render(); });
+        f0.addEventListener("submit", function (e) { e.preventDefault(); send(reaction, why); });
+      }
+    });
+  }
+
+  // ---- The category board's verdict filter and fold-outs (components/CategoryBoard.tsx) ----
+  function boards() {
+    document.querySelectorAll("[data-board]").forEach(function (board) {
+      var chips = board.querySelectorAll(".chips [data-filter]");
+      var cats = board.querySelectorAll(".cats > .cat");
+      function choose(v, save) {
+        chips.forEach(function (c) {
+          var on = c.dataset.filter === v;
+          c.setAttribute("aria-selected", String(on));
+          c.className = (c.dataset.filter === "all" ? "chip" : "chip v-" + c.dataset.filter) + (on ? " on" : "");
+        });
+        cats.forEach(function (c) { c.style.display = v === "all" || c.dataset.verdict === v ? "" : "none"; });
+        if (save) try { localStorage.setItem("std:verdict-filter", v); } catch (e) {}
+      }
+      chips.forEach(function (c) { c.addEventListener("click", function () { choose(c.dataset.filter, true); }); });
+      try { var saved = localStorage.getItem("std:verdict-filter"); if (saved) choose(saved, false); } catch (e) {}
+      board.querySelectorAll(".cat-toggle").forEach(function (t) {
+        t.addEventListener("click", function () {
+          var cat = t.closest(".cat"), open = !cat.classList.contains("open");
+          cat.classList.toggle("open", open);
+          t.setAttribute("aria-expanded", String(open));
+          t.textContent = open ? "Less ▴" : t.dataset.more;
+        });
+      });
+    });
+  }
+
+  // ---- Sticky section bar: marks the section in view (components/SectionNav.tsx) ----
+  function sectionNav() {
+    document.querySelectorAll("[data-secnav]").forEach(function (nav) {
+      var links = [].slice.call(nav.querySelectorAll("a"));
+      var els = links.map(function (a) { return document.getElementById(a.getAttribute("href").slice(1)); }).filter(Boolean);
+      if (!els.length) return;
+      function onScroll() {
+        var current = els[0].id;
+        els.forEach(function (e) { if (e.getBoundingClientRect().top - 120 <= 0) current = e.id; });
+        if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) current = els[els.length - 1].id;
+        links.forEach(function (a) {
+          var on = a.getAttribute("href") === "#" + current;
+          if (on) { a.className = "on"; a.setAttribute("aria-current", "location"); } else { a.removeAttribute("class"); a.removeAttribute("aria-current"); }
+        });
+      }
+      onScroll();
+      window.addEventListener("scroll", onScroll, { passive: true });
+    });
+  }
+
+  // ---- "Copy summary" (components/CopySummary.tsx) ----
+  function copyButtons() {
+    document.querySelectorAll("button[data-copy]").forEach(function (b) {
+      var label = b.querySelector("span"), timer = null;
+      b.addEventListener("click", function () {
+        var text = b.dataset.copy;
+        var done = function (ok) {
+          label.textContent = ok ? "✓ Copied" : "Couldn't copy";
+          clearTimeout(timer);
+          timer = setTimeout(function () { label.textContent = "Copy summary"; }, 2500);
+        };
+        var fallback = function () {
+          var ta = el("textarea", { readonly: true, style: "position:fixed;opacity:0" });
+          ta.value = text;
+          document.body.append(ta);
+          ta.select();
+          var ok = false;
+          try { ok = document.execCommand("copy"); } catch (e) {}
+          ta.remove();
+          done(ok);
+        };
+        if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+        else fallback();
+      });
+    });
+  }
+
   function start() {
     themeSwitch();
+    boards();
+    sectionNav();
+    copyButtons();
+    reactions();
+    runners();
     titleBar();
     charts();
     pickers();

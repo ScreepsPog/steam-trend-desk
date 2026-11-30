@@ -66,6 +66,21 @@ pub fn parse_iso(s: &str) -> Option<i64> {
     Some(days_from_civil(y, mo, d) * DAY_MS + ((h * 60 + mi) * 60 + sec) * 1000 + ms - off)
 }
 
+/// Today on this PC's own clock and time zone (like JavaScript's `new Date().toLocaleDateString("en-CA")` on
+/// the server). Outside Windows (tests) it's the UTC date, as the test machine's zone is UTC.
+pub fn local_today() -> String {
+    #[cfg(windows)]
+    {
+        let mut t = windows_sys::Win32::Foundation::SYSTEMTIME { wYear: 0, wMonth: 0, wDayOfWeek: 0, wDay: 0, wHour: 0, wMinute: 0, wSecond: 0, wMilliseconds: 0 };
+        unsafe { windows_sys::Win32::System::SystemInformation::GetLocalTime(&mut t) };
+        format!("{:04}-{:02}-{:02}", t.wYear, t.wMonth, t.wDay)
+    }
+    #[cfg(not(windows))]
+    {
+        fmt_day(now_ms().div_euclid(DAY_MS))
+    }
+}
+
 /// Whether US Pacific daylight time applies at this instant (second Sunday of March, 10:00 UTC, to the
 /// first Sunday of November, 09:00 UTC).
 fn pacific_dst(ms: i64) -> bool {
@@ -78,6 +93,40 @@ fn pacific_dst(ms: i64) -> bool {
     let start = sunday_on_or_after(3, 8) * DAY_MS + 10 * 3_600_000;
     let end = sunday_on_or_after(11, 1) * DAY_MS + 9 * 3_600_000;
     ms >= start && ms < end
+}
+
+/// lib/format.ts fmtDate: "Nov 29, 2026, 7:25 PM PST" (Pacific).
+pub fn fmt_date(iso: &str) -> String {
+    let Some(ms) = parse_iso(iso) else { return "Invalid Date".into() };
+    let dst = pacific_dst(ms);
+    let local = ms - if dst { 7 } else { 8 } * 3_600_000;
+    let (y, m, d) = civil_from_days(local.div_euclid(DAY_MS));
+    let mins = local.rem_euclid(DAY_MS) / 60_000;
+    let (h, mi) = (mins / 60, mins % 60);
+    let h12 = if h % 12 == 0 { 12 } else { h % 12 };
+    format!("{} {}, {}, {}:{:02} {} {}", &MONTHS[(m - 1) as usize][..3], d, y, h12, mi, if h < 12 { "AM" } else { "PM" }, if dst { "PDT" } else { "PST" })
+}
+
+/// lib/format.ts relative: "just now", "12 min ago", "5 h ago", "3 days ago".
+pub fn relative(iso: &str) -> String {
+    let Some(t) = parse_iso(iso) else { return "NaN days ago".into() };
+    let mins = super::text::js_round((now_ms() - t) as f64 / 60_000.0);
+    if mins < 1.0 {
+        return "just now".into();
+    }
+    if mins < 60.0 {
+        return format!("{} min ago", mins as i64);
+    }
+    let hrs = super::text::js_round(mins / 60.0);
+    if hrs < 48.0 {
+        return format!("{} h ago", hrs as i64);
+    }
+    format!("{} days ago", super::text::js_round(hrs / 24.0) as i64)
+}
+
+/// Pacific "Nov 29" of an ISO time.
+pub fn pacific_short(iso: &str) -> String {
+    short_day(&pacific_day(parse_iso(iso).unwrap_or(0)))
 }
 
 pub fn fmt_day(days: i64) -> String {
