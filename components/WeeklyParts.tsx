@@ -16,7 +16,7 @@ const LABEL: Record<Verdict, string> = { build: "Build", consider: "Consider", c
 const fmtWeek = (w: string) => new Date(Date.parse(`${w}T12:00:00Z`)).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
-export function ReportSwitch({ active }: { active: "daily" | "weekly" }) {
+export function ReportSwitch({ active }: { active: "daily" | "weekly" | "monthly" }) {
   return (
     <nav className="rs-switch" aria-label="Report view">
       <Link href="/" className={active === "daily" ? "on" : undefined} aria-current={active === "daily" ? "page" : undefined}>
@@ -24,6 +24,9 @@ export function ReportSwitch({ active }: { active: "daily" | "weekly" }) {
       </Link>
       <Link href="/weekly" className={active === "weekly" ? "on" : undefined} aria-current={active === "weekly" ? "page" : undefined}>
         Weekly
+      </Link>
+      <Link href="/monthly" className={active === "monthly" ? "on" : undefined} aria-current={active === "monthly" ? "page" : undefined}>
+        Monthly
       </Link>
     </nav>
   );
@@ -52,6 +55,38 @@ export function WeekPicker({ week, weeks }: { week: string; weeks: string[] }) {
         ))}
       </select>
       <button type="button" className="chip" onClick={() => go(newer)} disabled={!newer} aria-label="Next week">
+        ›
+      </button>
+    </div>
+  );
+}
+
+const fmtMonth = (m: string) => new Date(Date.parse(`${m}-15T12:00:00Z`)).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+
+/** Month picker for app/monthly (newest first in `months`). */
+export function MonthPicker({ month, months }: { month: string; months: string[] }) {
+  const router = useRouter();
+  const i = months.indexOf(month);
+  const older = i >= 0 ? months[i + 1] : months[0];
+  const newer = i > 0 ? months[i - 1] : undefined;
+  const go = (m?: string) => m && router.push(`/monthly?month=${m}`);
+  return (
+    <div className="wk-picker">
+      <button type="button" className="chip" onClick={() => go(older)} disabled={!older} aria-label="Previous month">
+        ‹
+      </button>
+      <label className="sr-only" htmlFor="mo-select">
+        Month
+      </label>
+      <select id="mo-select" value={month} onChange={(e) => go(e.target.value)}>
+        {!months.includes(month) && <option value={month}>{fmtMonth(month)}</option>}
+        {months.map((m) => (
+          <option key={m} value={m}>
+            {fmtMonth(m)}
+          </option>
+        ))}
+      </select>
+      <button type="button" className="chip" onClick={() => go(newer)} disabled={!newer} aria-label="Next month">
         ›
       </button>
     </div>
@@ -117,20 +152,29 @@ export function ReviewRunner({ week, running, label, passcodeRequired, disabledR
   );
 }
 
-/** Each category's verdict over the last 14 days, last week then this week, with where it ended. */
+/** Each category's verdict day by day over two periods (last week then this week, or two months), with where it ended. */
 export function BoardMove({
   rows,
   days,
+  split = 7,
+  labels = ["Last week", "This week"],
+  steadyLabel = "all week",
 }: {
   rows: { name: string; before: Verdict | null; after: Verdict | null; cells: (Verdict | null)[]; steady: boolean; dir: string }[];
   days: string[];
+  /** Index of the first day of the current period. */
+  split?: number;
+  labels?: [string, string];
+  steadyLabel?: string;
 }) {
+  const n = rows[0]?.cells.length ?? days.length;
+  const cols = { gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` };
   return (
-    <div className="wk-board">
-      <div className="wk-board-head" aria-hidden>
+    <div className={`wk-board${n > 20 ? " long" : ""}`}>
+      <div className="wk-board-head" aria-hidden style={{ gridTemplateColumns: `minmax(120px, 230px) minmax(0, ${split}fr) minmax(0, ${n - split}fr) minmax(190px, auto)` }}>
         <span />
-        <span className="wk-half">Last week</span>
-        <span className="wk-half">This week</span>
+        <span className="wk-half">{labels[0]}</span>
+        <span className="wk-half">{labels[1]}</span>
         <span />
       </div>
       {rows.map((r) => (
@@ -138,9 +182,9 @@ export function BoardMove({
           <span className="wk-board-name" title={r.name}>
             {r.name}
           </span>
-          <span className="wk-cells" role="img" aria-label={`${r.name}: ${r.before ? LABEL[r.before] : "not on board"} at the end of last week, ${r.after ? LABEL[r.after] : "not on board"} now`}>
+          <span className="wk-cells" style={cols} role="img" aria-label={`${r.name}: ${r.before ? LABEL[r.before] : "not on board"} at the end of the earlier period, ${r.after ? LABEL[r.after] : "not on board"} now`}>
             {r.cells.map((c, i) => (
-              <i key={i} className={c ? `wk-cell v-${c}${i === 7 ? " split" : ""}` : `wk-cell none${i === 7 ? " split" : ""}`} title={`${days[i] ?? ""}: ${c ? LABEL[c] : "no report or not on board"}`} />
+              <i key={i} className={c ? `wk-cell v-${c}${i === split ? " split" : ""}` : `wk-cell none${i === split ? " split" : ""}`} title={`${days[i] ?? ""}: ${c ? LABEL[c] : "no report or not on board"}`} />
             ))}
           </span>
           <span className="wk-board-end">
@@ -148,7 +192,7 @@ export function BoardMove({
               r.after && (
                 <>
                   <span className={`vpill v-${r.after}`}>{LABEL[r.after]}</span>
-                  {r.steady && <span className="muted wk-steady">all week</span>}
+                  {r.steady && <span className="muted wk-steady">{steadyLabel}</span>}
                 </>
               )
             ) : (
@@ -171,8 +215,16 @@ export function BoardMove({
 const signed = (x: number) => `${x >= 0 ? "+" : ""}${Math.round(x * 100)}%`;
 
 /** Review pace by tag, this week vs last: bars left (slower) or right (faster) of a centre line. */
-export function MomentumChart({ rows, watched }: { rows: { tag: string; paceNow: number; pacePrev: number; change: number; nNow: number; nPrev: number }[]; watched: string[] }) {
-  if (!rows.length) return <p className="muted">Not enough releases sighted in both weeks to compare tags yet.</p>;
+export function MomentumChart({
+  rows,
+  watched,
+  period = "week",
+}: {
+  rows: { tag: string; paceNow: number; pacePrev: number; change: number; nNow: number; nPrev: number }[];
+  watched: string[];
+  period?: "week" | "month";
+}) {
+  if (!rows.length) return <p className="muted">Not enough releases sighted in both {period}s to compare tags yet.</p>;
   const shown = rows.length > 12 ? [...rows.slice(0, 6), ...rows.slice(-6)] : rows;
   const max = Math.max(0.1, ...shown.map((r) => Math.abs(r.change)));
   return (
@@ -180,7 +232,7 @@ export function MomentumChart({ rows, watched }: { rows: { tag: string; paceNow:
       {shown.map((r) => {
         const w = (Math.min(Math.abs(r.change), max) / max) * 50;
         return (
-          <div key={r.tag} className="wk-div-row" title={`${r.tag}: ${r.paceNow.toFixed(1)} reviews/day this week vs ${r.pacePrev.toFixed(1)} last week (${r.nNow} and ${r.nPrev} releases)`}>
+          <div key={r.tag} className="wk-div-row" title={`${r.tag}: ${r.paceNow.toFixed(1)} reviews/day this ${period} vs ${r.pacePrev.toFixed(1)} last ${period} (${r.nNow} and ${r.nPrev} releases)`}>
             <span className="wk-div-label">
               {r.tag}
               {watched.includes(r.tag.toLowerCase()) && <span className="wk-watched" aria-label="followed"> ★</span>}
@@ -195,20 +247,20 @@ export function MomentumChart({ rows, watched }: { rows: { tag: string; paceNow:
       })}
       <p className="lp-key">
         <span>
-          <i className="wk-key up" /> Faster than last week
+          <i className="wk-key up" /> Faster than last {period}
         </span>
         <span>
           <i className="wk-key down" /> Slower
         </span>
-        <span>Median reviews per day since release, popular new indie releases with the tag (3+ each week)</span>
+        <span>Median reviews per day since release, popular new indie releases with the tag (3+ each {period})</span>
       </p>
     </div>
   );
 }
 
 /** Tag shares among popular new indie releases: last week's dot to this week's dot. */
-export function ShareDumbbell({ rows }: { rows: { tag: string; now: number; prev: number }[] }) {
-  if (!rows.length) return <p className="muted">No store data this week.</p>;
+export function ShareDumbbell({ rows, period = "week" }: { rows: { tag: string; now: number; prev: number }[]; period?: "week" | "month" }) {
+  if (!rows.length) return <p className="muted">No store data this {period}.</p>;
   const max = Math.max(10, ...rows.map((r) => Math.max(r.now, r.prev)));
   const x = (v: number) => `${(v / max) * 100}%`;
   return (
@@ -217,7 +269,7 @@ export function ShareDumbbell({ rows }: { rows: { tag: string; now: number; prev
         const lo = Math.min(r.now, r.prev);
         const hi = Math.max(r.now, r.prev);
         return (
-          <div key={r.tag} className="wk-db-row" title={`${r.tag}: ${r.now.toFixed(0)}% this week, ${r.prev.toFixed(0)}% last week`}>
+          <div key={r.tag} className="wk-db-row" title={`${r.tag}: ${r.now.toFixed(0)}% this ${period}, ${r.prev.toFixed(0)}% last ${period}`}>
             <span className="wk-db-label">{r.tag}</span>
             <span className="wk-db-track">
               <span className={r.now >= r.prev ? "wk-db-line up" : "wk-db-line down"} style={{ left: x(lo), width: `calc(${x(hi)} - ${x(lo)})` }} />
@@ -232,12 +284,12 @@ export function ShareDumbbell({ rows }: { rows: { tag: string; now: number; prev
       })}
       <p className="lp-key">
         <span>
-          <i className="wk-db-dot prev static" /> Last week
+          <i className="wk-db-dot prev static" /> Last {period}
         </span>
         <span>
-          <i className="wk-db-dot now static" /> This week
+          <i className="wk-db-dot now static" /> This {period}
         </span>
-        <span>Share of popular new indie releases carrying the tag (average of the week&apos;s days)</span>
+        <span>Share of popular new indie releases carrying the tag (average of the {period}&apos;s days)</span>
       </p>
     </div>
   );

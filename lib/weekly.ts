@@ -10,12 +10,13 @@ import type { Category, MarketApp, Report, Verdict } from "./types";
  * Monday to Sunday, Pacific time, and use the last report of each day. Compares the week with
  * the one before: category verdicts, measured review pace by tag, the week's breakouts, top-seller
  * and wishlist-chart movement, and tag shares. lib/weekly-review.ts turns this into the Monday review.
+ * `comparePeriods()` does the work for any two consecutive periods; lib/monthly.ts uses it for months.
  */
 
 const DAY = 86_400_000;
 export const dayOf = (iso: string | number) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
 const ms = (day: string) => Date.parse(`${day}T12:00:00Z`);
-const addDays = (day: string, n: number) => new Date(ms(day) + n * DAY).toISOString().slice(0, 10);
+export const addDays = (day: string, n: number) => new Date(ms(day) + n * DAY).toISOString().slice(0, 10);
 
 /** Monday of the week a YYYY-MM-DD day is in. */
 export function weekOf(day: string) {
@@ -32,9 +33,9 @@ export interface BoardRow {
   /** Verdict at the end of last week / this week (null = not on the board). */
   before: Verdict | null;
   after: Verdict | null;
-  /** 14 days: last week then this week. */
+  /** One per day: the previous period, then this one (PeriodStats.split is where this one starts). */
   cells: (Verdict | null)[];
-  /** Same verdict on every day this week it was on the board. */
+  /** Same verdict on every day of this period it was on the board. */
   steady: boolean;
   dir: "up" | "down" | "same" | "new" | "gone";
 }
@@ -71,9 +72,14 @@ export interface ShareMove {
   now: number;
   prev: number;
 }
-export interface WeekStats {
-  week: string;
-  end: string;
+/** Two consecutive periods compared (a week with the week before, a month with the month before). */
+export interface PeriodStats {
+  from: string;
+  to: string;
+  prevFrom: string;
+  /** Every calendar day of both periods, in order (the board's columns), and where this period starts. */
+  calendar: string[];
+  split: number;
   days: string[];
   prevDays: string[];
   /** The last report of the week. */
@@ -86,8 +92,14 @@ export interface WeekStats {
   wishlist: RankMove[];
   shares: ShareMove[];
   record: { held: number; judged: number };
-  /** Daily headlines and "what changed" notes of the week, for the review prompt. */
+  /** Daily headlines and "what changed" notes of the period, for the review prompt. */
   notes: { day: string; headline: string; changed: string[] }[];
+  /** Weekly top sellers by how many days of the period they were on the list (then best rank). */
+  topOfPeriod: { appid: number; name: string; days: number; best: number; price?: string; tags: string[] }[];
+}
+export interface WeekStats extends PeriodStats {
+  week: string;
+  end: string;
 }
 
 const norm = (s: string) => s.trim().toLowerCase();
@@ -118,26 +130,32 @@ const paceOf = (a: MarketApp, at: number) => (a.reviews ?? 0) / Math.max(MIN_AGE
 
 export async function getWeek(week: string): Promise<WeekStats> {
   const end = weekEnd(week);
-  const prev = prevWeek(week);
-  const all = await dailyReports(prev, end);
-  const cur = all.filter((x) => x.day >= week);
-  const old = all.filter((x) => x.day < week);
+  return { week, end, ...(await comparePeriods(week, end, prevWeek(week))) };
+}
+
+/** `from`–`to` compared with the period from `prevFrom` up to the day before `from`. */
+export async function comparePeriods(from: string, to: string, prevFrom: string): Promise<PeriodStats> {
+  const all = await dailyReports(prevFrom, to);
+  const cur = all.filter((x) => x.day >= from);
+  const old = all.filter((x) => x.day < from);
   const last = cur[cur.length - 1]?.report;
   const lastPrev = old[old.length - 1]?.report;
 
   // ---- Board ----
   const names: string[] = [];
   for (const r of [last, lastPrev]) for (const c of r?.categories ?? []) if (!names.some((n) => norm(n) === norm(c.name) || similar(n, c.name))) names.push(c.name);
-  const days14 = Array.from({ length: 14 }, (_, i) => addDays(prev, i));
+  const calendar: string[] = [];
+  for (let d = prevFrom; d <= to; d = addDays(d, 1)) calendar.push(d);
+  const split = calendar.indexOf(from);
   const byDay = new Map(all.map((x) => [x.day, x.report]));
   const board: BoardRow[] = names.map((name) => {
-    const cells = days14.map((d) => {
+    const cells = calendar.map((d) => {
       const r = byDay.get(d);
       return r ? findCat(r.categories ?? [], name)?.verdict ?? null : null;
     });
     const before = lastPrev ? findCat(lastPrev.categories ?? [], name)?.verdict ?? null : null;
     const after = last ? findCat(last.categories ?? [], name)?.verdict ?? null : null;
-    const thisWeekCells = cells.slice(7).filter((c): c is Verdict => c !== null);
+    const thisWeekCells = cells.slice(split).filter((c): c is Verdict => c !== null);
     const dir = !before && after ? "new" : before && !after ? "gone" : before && after && RANK[after] < RANK[before] ? "up" : before && after && RANK[after] > RANK[before] ? "down" : "same";
     return { name, before, after, cells, steady: thisWeekCells.length > 1 && thisWeekCells.every((c) => c === thisWeekCells[0]), dir };
   });
@@ -256,11 +274,26 @@ export async function getWeek(week: string): Promise<WeekStats> {
     .sort((a, b) => b.now - a.now)
     .slice(0, 12);
 
-  const record = await getTrackRecord(new Date(Date.parse(`${end}T23:59:59Z`)).toISOString()).catch(() => null);
+  // ---- The period's top sellers, by days on the list ----
+  const onList = new Map<number, { appid: number; name: string; days: number; best: number; price?: string; tags: string[] }>();
+  for (const { report } of cur)
+    (report.marketSnapshot?.topSellers ?? []).forEach((a, i) => {
+      const e = onList.get(a.appid) ?? { appid: a.appid, name: a.name, days: 0, best: 999, price: a.price, tags: a.tags.filter((t) => !SKIP_TAGS.has(t.toLowerCase())).slice(0, 3) };
+      e.days++;
+      e.best = Math.min(e.best, i + 1);
+      onList.set(a.appid, e);
+    });
+  const topOfPeriod = [...onList.values()].sort((a, b) => b.days - a.days || a.best - b.best).slice(0, 12);
+
+  const record = await getTrackRecord(new Date(Date.parse(`${to}T23:59:59Z`)).toISOString()).catch(() => null);
 
   return {
-    week,
-    end,
+    from,
+    to,
+    prevFrom,
+    calendar,
+    split,
+    topOfPeriod,
     days: cur.map((x) => x.day),
     prevDays: old.map((x) => x.day),
     reportId: last?.id,

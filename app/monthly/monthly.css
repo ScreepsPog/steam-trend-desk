@@ -1,0 +1,45 @@
+/* Monthly results (app/monthly): the weekly charts plus the games' Steam art. */
+
+.mo-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; margin-top: 10px; }
+.mo-feature { position: relative; display: block; overflow: hidden; border-radius: var(--radius); border: 1px solid var(--line); aspect-ratio: 460 / 215; background: var(--bg-2); text-decoration: none; }
+.mo-feature img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.25s ease; }
+.mo-feature:hover img { transform: scale(1.03); }
+.mo-feature-rank { position: absolute; top: 8px; left: 8px; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #0e141b; font-weight: 700; font-size: 13px; }
+.mo-feature-text { position: absolute; inset: auto 0 0 0; display: grid; gap: 1px; padding: 22px 10px 8px; background: linear-gradient(180deg, transparent, rgba(8, 12, 18, 0.88)); color: #fff; font-size: 12px; }
+.mo-feature-text b { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mo-feature-text span { color: #d6dde4; }
+
+.mo-thumb { width: 92px; height: 34px; object-fit: cover; border-radius: 2px; flex: none; background: var(--bg-2); }
+.mo-thumb.empty { display: inline-block; border: 1px dashed var(--line); }
+.mo-list { margin: 14px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 6px 16px; }
+.mo-list li { display: flex; align-items: center; gap: 10px; font-size: 13.5px; min-width: 0; }
+.mo-list li a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.mo-list li .small { margin-left: auto; white-space: nowrap; }
+
+.mo-radar li { grid-template-columns: 92px minmax(0, 1.2fr) minmax(0, 1fr) 120px auto; }
+.mo-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.mo-rows li { display: flex; align-items: center; gap: 8px; font-size: 13.5px; min-width: 0; }
+.mo-rows li a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.mo-rows .mo-thumb { width: 64px; height: 24px; }
+.mo-rows .num { white-space: nowrap; flex: none; }
+.mo-ranks li { grid-template-columns: auto 92px minmax(0, 1fr) auto auto; }
+
+.mo-weeks { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.mo-weeks p { margin: 2px 0 0; line-height: 1.5; }
+
+@media (max-width: 640px) {
+  .mo-thumb { width: 70px; height: 26px; }
+  .mo-radar li { grid-template-columns: 70px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px; }
+  .mo-radar .mo-thumb { grid-column: 1; grid-row: 1 / span 2; }
+  .mo-radar .wk-radar-name { grid-column: 2; grid-row: 1; }
+  .mo-radar .wk-radar-track { display: none; }
+  .mo-radar .wk-radar-val { grid-column: 2; grid-row: 2; text-align: left; }
+  .mo-radar .watch-star { grid-column: 3; grid-row: 1 / span 2; }
+  .mo-ranks li { grid-template-columns: auto 70px minmax(0, 1fr) auto; column-gap: 8px; row-gap: 0; }
+  .mo-ranks .wk-dir { grid-column: 1; grid-row: 1 / span 2; }
+  .mo-ranks .mo-thumb { grid-column: 2; grid-row: 1 / span 2; }
+  .mo-ranks li a { grid-column: 3; grid-row: 1; }
+  .mo-ranks li .num { grid-column: 3; grid-row: 2; }
+  .mo-ranks .watch-star { grid-column: 4; grid-row: 1 / span 2; }
+  .wk-inout { grid-template-columns: minmax(0, 1fr); }
+}

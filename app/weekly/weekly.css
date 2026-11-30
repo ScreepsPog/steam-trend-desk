@@ -34,6 +34,9 @@
 .wk-half { text-align: center; }
 .wk-board-name { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wk-cells { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 2px; }
+.wk-board.long .wk-cells { gap: 1px; }
+.wk-board.long .wk-cell { border-radius: 1px; }
+.wk-board.long .wk-cell.split { margin-left: 4px; }
 .wk-cell { height: 16px; border-radius: 2px; background: var(--vc); }
 .wk-cell.none { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
 .wk-cell.split { margin-left: 6px; }

@@ -15,7 +15,6 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Weekly review · Steam Trend Desk" };
 
 const day = (d: string, year = false) => new Date(Date.parse(`${d}T12:00:00Z`)).toLocaleDateString("en-US", { month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}), timeZone: "UTC" });
-const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const STATUS = { ahead: { label: "Ahead", cls: "v-build" }, "on-track": { label: "On track", cls: "v-consider" }, behind: { label: "Behind", cls: "v-careful" } } as const;
 
 function Cites({ ids, sources }: { ids?: number[]; sources: WeeklyResult["sources"] }) {
@@ -43,7 +42,6 @@ export default async function WeeklyPage({ searchParams }: { searchParams: Promi
   const inProgress = week === current;
   const watchedTags = watch.filter((w) => w.type === "tag").map((w) => w.key);
   const watchedGames = new Set(watch.filter((w) => w.type === "game").map((w) => Number(w.key)));
-  const days14 = Array.from({ length: 14 }, (_, i) => addDays(prevWeek(week), i));
   const maxGain = Math.max(1, ...stats.breakouts.map((b) => b.perDay));
 
   return (
@@ -203,7 +201,7 @@ export default async function WeeklyPage({ searchParams }: { searchParams: Promi
         <section className="panel" id="board">
           <h2>The board over two weeks</h2>
           <p className="muted small">Each square is one day&apos;s verdict; the right end is where the category finished the week.</p>
-          <BoardMove rows={stats.board} days={days14.map((d) => day(d))} />
+          <BoardMove rows={stats.board} days={stats.calendar.map((d) => day(d))} split={stats.split} />
         </section>
       )}
 
