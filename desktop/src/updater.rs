@@ -3,15 +3,15 @@
 //! Git never prompts here (a desktop app can't answer a terminal). Same behaviour as the Electron
 //! version (electron/updater.cjs).
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
 use crate::util;
 
-#[derive(Clone, Serialize, Default)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct Change {
     pub hash: String,
     pub date: String,
@@ -19,8 +19,8 @@ pub struct Change {
 }
 
 /// What the page shows. `status`: unavailable | checking | current | available | error.
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct UpdateState {
     pub status: String,
     pub behind: u32,
@@ -127,6 +127,28 @@ pub fn pull(root: &Path) -> Result<(String, Vec<String>), String> {
     }
     let files = git(root, &["diff", "--name-only", &before, "HEAD"], t).out.lines().map(String::from).collect();
     Ok((git(root, &["rev-parse", "--short", "HEAD"], t).out, files))
+}
+
+fn saved_file(root: &Path) -> std::path::PathBuf {
+    root.join(".data").join("desk-update.json")
+}
+
+/// Keeps the last check's result (.data/desk-update.json), so the next start can show it at once.
+pub fn save_state(root: &Path, s: &UpdateState) {
+    let mut s = s.clone();
+    s.queued = false;
+    let _ = std::fs::write(saved_file(root), serde_json::to_string(&s).unwrap_or_default());
+}
+
+/// The last check's result when it still applies: it found an update and this copy is still on the same
+/// version. Shown the moment the app opens, while a fresh check runs.
+pub fn saved_available(root: &Path) -> Option<UpdateState> {
+    let s: UpdateState = serde_json::from_str(&std::fs::read_to_string(saved_file(root)).ok()?).ok()?;
+    if s.status != "available" || s.head.is_empty() {
+        return None;
+    }
+    let head = git(root, &["rev-parse", "--short", "HEAD"], Duration::from_secs(10)).out;
+    (head == s.head && head != s.remote).then_some(s)
 }
 
 /// Writes .data/update.json in the format lib/app-update.ts reads (the "Updated" banner on the report page).

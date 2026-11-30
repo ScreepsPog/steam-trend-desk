@@ -11,8 +11,7 @@ Set-ItemProperty -Path $key -Name DisplayName -Value 'Steam Trend Desk'
 $icon = Join-Path $env:STD_ROOT 'app\icon.png'
 if (Test-Path $icon) { Set-ItemProperty -Path $key -Name IconUri -Value $icon }
 
-# steamtrenddesk: links open the desktop app: the Rust app when it's there, else the older Electron one,
-# else the browser-window launcher.
+# steamtrenddesk: links open the desktop app when it's there, else the browser-window launcher.
 $proto = 'HKCU:\Software\Classes\steamtrenddesk'
 $cmdKey = "$proto\shell\open\command"
 if (-not (Test-Path $cmdKey)) { New-Item -Path $cmdKey -Force | Out-Null }
@@ -20,11 +19,8 @@ Set-Item -Path $proto -Value 'URL:Steam Trend Desk'
 Set-ItemProperty -Path $proto -Name 'URL Protocol' -Value ''
 $launcher = Join-Path $env:STD_ROOT 'launcher'
 $rustExe = Join-Path $env:STD_ROOT 'desktop\bin\Steam Trend Desk.exe'
-$electronExe = Join-Path $env:STD_ROOT 'node_modules\electron\dist\Steam Trend Desk.exe'
 if (Test-Path $rustExe) {
   Set-Item -Path $cmdKey -Value ('"' + $rustExe + '" "%1"')
-} elseif (Test-Path $electronExe) {
-  Set-Item -Path $cmdKey -Value ('"' + $electronExe + '" "%1"')
 } else {
   Set-Item -Path $cmdKey -Value ('"' + (Join-Path $env:WINDIR 'System32\wscript.exe') + '" "' + (Join-Path $launcher 'run-hidden.vbs') + '" "' + (Join-Path $launcher 'open-app.ps1') + '" "%1"')
 }

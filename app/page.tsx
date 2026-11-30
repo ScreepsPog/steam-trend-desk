@@ -33,6 +33,7 @@ import { getAiMeasured } from "@/lib/ai";
 import { ScoreBar } from "@/components/IdeaCard";
 import { listPitches } from "@/lib/pitch";
 import { getMeasured, MIN_APPS } from "@/lib/measured";
+import { getSchedule, type ReportSchedule } from "@/lib/schedule";
 
 export const dynamic = "force-dynamic";
 
@@ -69,7 +70,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
     ...chart.games.slice(0, 15).map((g) => g.appid ?? 0),
     ...(report.categories ?? []).flatMap((c) => (c.examples ?? []).map((e) => e.appid ?? 0)),
   ]);
-  const [update, weekly, watch, dailies] = await Promise.all([getAppUpdate(), latestReview(), getWatchlist(), listPitches("daily", 3)]);
+  const [update, weekly, watch, dailies, schedule] = await Promise.all([getAppUpdate(), latestReview(), getWatchlist(), listPitches("daily", 3), getSchedule()]);
   const ideaToday = dailies.find((p) => p.state === "done" && p.result?.ideas.length);
   const idea = ideaToday?.result?.ideas[0];
   const watchedCats = watch.filter((w) => w.type === "category").map((w) => w.key);
@@ -126,7 +127,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
           <b>{ORIGIN[report.origin]}</b> {relative(report.generatedAt)}
         </span>
         <HistoryPicker reports={history} selected={report.id} latestId={latest.id} />
-        <span className="meta-item">↻ Daily at 6:00 AM</span>
+        <span className="meta-item" title="Automatic reports come 24 hours after the last one started. Opening the app doesn't start one.">
+          ↻ {nextReportLabel(schedule)}
+        </span>
         <span className="meta-item">
           {sources.length} sources · {steamdbCount} SteamDB
         </span>
@@ -445,4 +448,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
       </p>
     </main>
   );
+}
+
+/** "Next report today 6:04 AM" in the PC's own time zone (the server runs on the owner's PC). */
+function nextReportLabel(s: ReportSchedule) {
+  if (s.reportDue || !s.nextReportAt) return "Next report: due now, starts a few minutes after the app opens";
+  const at = new Date(s.nextReportAt);
+  const dayKey = (d: Date) => d.toLocaleDateString("en-CA");
+  const today = new Date();
+  const tomorrow = new Date(today.getTime() + 86_400_000);
+  const day =
+    dayKey(at) === dayKey(today) ? "today" : dayKey(at) === dayKey(tomorrow) ? "tomorrow" : at.toLocaleDateString("en-US", { weekday: "long" });
+  return `Next report ${day} ${at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
 }

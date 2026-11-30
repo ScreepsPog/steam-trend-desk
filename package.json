@@ -7,8 +7,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "setup": "powershell -NoProfile -ExecutionPolicy Bypass -File launcher/setup.ps1",
-    "desktop": "electron ."
+    "setup": "powershell -NoProfile -ExecutionPolicy Bypass -File launcher/setup.ps1"
   },
   "dependencies": {
     "next": "^16.4.6",
@@ -20,13 +19,10 @@
     "@types/node": "^26.6.5",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "electron": "44.11.6",
-    "rcedit": "5.0.2",
     "typescript": "^5.9.3"
   },
   "private": true,
   "engines": {
     "node": ">=20.9"
-  },
-  "main": "electron/main.cjs"
+  }
 }

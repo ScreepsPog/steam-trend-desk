@@ -114,7 +114,7 @@ if (-not (Test-Path $claudeSettings)) {
 
 # 4. Automatic updates from GitHub ---------------------------------------------
 # Connects this folder to the GitHub repo once, so the desktop app can offer updates
-# (electron/updater.cjs). Files that differ from GitHub are backed up first.
+# (desktop/src/updater.rs). Files that differ from GitHub are backed up first.
 Step 'Automatic updates from GitHub'
 function Connect-GitHub {
   $ErrorActionPreference = 'Continue'
@@ -183,15 +183,18 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'npm install failed' }
   & npm.cmd run build
   if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
-  # Electron's own download sometimes fails quietly during npm install; try it once more.
-  if (-not (Get-ElectronPath) -and (Test-Path 'node_modules\electron\install.js')) {
-    Write-Host 'Downloading the desktop app (Electron) again...'
-    & node.exe 'node_modules\electron\install.js'
-  }
 } finally { Pop-Location }
+# The desktop app draws its window with Microsoft's WebView2 runtime (part of Windows 11; comes with Edge).
+if (-not (Test-WebView2)) {
+  Write-Host 'The desktop app needs Microsoft Edge WebView2.' -ForegroundColor Yellow
+  if ((Get-Command winget -ErrorAction SilentlyContinue) -and (Read-Host 'Install WebView2 now with winget? (Y/n)') -notmatch '^[nN]') {
+    winget install --id Microsoft.EdgeWebView2Runtime -e --accept-source-agreements --accept-package-agreements
+  }
+}
 $desktopExe = Ensure-DesktopLauncher
 if ($desktopExe) { Write-Host "Desktop app ready: $desktopExe" -ForegroundColor Green }
-else { Write-Host "The desktop app (Electron) didn't install, so the shortcut uses the older browser window. Check your connection and run Setup.cmd again." -ForegroundColor Yellow }
+elseif (-not (Test-Path $RustApp)) { Write-Host "The desktop app is missing from desktop\bin, so the shortcut uses the older browser window. Run Setup.cmd again once updates are connected." -ForegroundColor Yellow }
+else { Write-Host "WebView2 isn't installed, so the shortcut uses the older browser window. Install it from https://developer.microsoft.com/microsoft-edge/webview2/ and run Setup.cmd again." -ForegroundColor Yellow }
 
 # 6. Desktop + Start menu shortcuts --------------------------------------------
 Step 'Creating shortcuts'
@@ -207,10 +210,10 @@ try {
     -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
   Register-ScheduledTask -TaskName 'Steam Trend Desk - daily research' -Action $action -Trigger $trigger -Settings $settings `
     -Description 'Refreshes the Steam Trend Desk report every morning.' -Force | Out-Null
-  Write-Host 'Scheduled. If the PC is off at 6 AM it runs when you next log in, and opening the app also catches up.'
+  Write-Host 'Scheduled. A new report comes 24 hours after the last one: at 6 AM, or while the app is open.'
 } catch {
   Write-Host "Couldn't create the scheduled task: $($_.Exception.Message)" -ForegroundColor Yellow
-  Write-Host 'The app still catches up automatically whenever you open it.'
+  Write-Host 'The app still makes the daily report while it is open.'
 }
 
 Step 'All set'

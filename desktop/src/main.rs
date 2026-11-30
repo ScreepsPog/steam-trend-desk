@@ -25,6 +25,8 @@ use server::BASE;
 use updater::UpdateState;
 
 const CHECK_EVERY: Duration = Duration::from_secs(3 * 3600);
+/// After the app opens, automatic research waits this long, so an update can be installed first.
+const REPORT_GRACE: Duration = Duration::from_secs(10 * 60);
 const PAGE_BG: [(u8, u8, u8); 2] = [(0x1b, 0x28, 0x38), (0xe9, 0xee, 0xf3)];
 
 /// Defines window.desk on every page (the loading page and the app's own pages). Rust calls back into it
@@ -73,6 +75,7 @@ const SELFTEST: &str = r#"(() => {
     r.bar = !!document.querySelector(".desk-bar");
     r.controls = document.querySelectorAll(".desk-winctl button").length;
     r.dragRegion = !!document.querySelector(".desk-bar[data-tauri-drag-region]");
+    r.updateButton = document.querySelector(".desk-update") ? "available" : document.querySelector(".desk-check") ? "check" : "none";
     r.title = document.title;
     // Window buttons, and a link to another site must not replace the app page.
     try { await window.desk.win("maximize"); r.maximize = "ok"; } catch (e) { r.maximizeError = String(e); }
@@ -296,13 +299,24 @@ fn close_flow(app: AppHandle, shell: S) {
 }
 
 // ---- Updates ----
+/// Records a check's result (keeping the window's own "queued" flag) and saves it for the next start.
+fn store_update(shell: &S, s: UpdateState) -> UpdateState {
+    let mut cur = shell.update.lock().unwrap();
+    let queued = cur.queued;
+    *cur = UpdateState { queued, ..s };
+    if cur.status != "error" {
+        updater::save_state(&shell.root, &cur);
+    }
+    cur.clone()
+}
+
 fn check_soon(app: AppHandle, shell: S) {
     *shell.last_check.lock().unwrap() = Instant::now();
     std::thread::spawn(move || {
         let prev = shell.update.lock().unwrap().clone();
         let s = updater::check(&shell.root, &prev);
         util::log(&shell.root, &format!("Update check: {}{}{}", s.status, if s.behind > 0 { format!(" ({} behind)", s.behind) } else { String::new() }, if s.message.is_empty() { String::new() } else { format!(" {}", s.message) }));
-        *shell.update.lock().unwrap() = s.clone();
+        let s = store_update(&shell, s);
         emit(&app, "update", serde_json::to_value(&s).unwrap_or(Value::Null));
         // One Windows notification per new version on GitHub, not one per check.
         if s.status == "available" && !s.remote.is_empty() {
@@ -462,6 +476,67 @@ fn apply_update(app: &AppHandle, shell: &S, when_free: bool) -> Value {
     json!({ "ok": true })
 }
 
+// ---- Automatic research ----
+/// The server's view of runs and the report schedule (lib/schedule.ts), or None when it doesn't answer.
+fn run_status() -> Option<Value> {
+    let body = util::http_get(&format!("{}/api/research/status?light=1", BASE), None, Duration::from_secs(10)).ok()?;
+    serde_json::from_str(&body).ok()
+}
+
+/// Opening the app never starts research. REPORT_GRACE after it opens, and from then on every minute, this
+/// starts the automatic report once it's due (24 hours after the last report started; the server decides,
+/// GET /api/research?ifDue=1), then whatever follows a report (lib/followups.ts). With nothing due it runs
+/// that follow-up catch-up once (each step skips itself when it isn't due).
+fn report_schedule(shell: S) {
+    let grace = std::env::var("STD_REPORT_GRACE_SECS").ok().and_then(|v| v.parse().ok()).map(Duration::from_secs);
+    if std::env::var("STD_SELFTEST").is_ok() && grace.is_none() {
+        return;
+    }
+    let Some(secret) = util::read_env(&shell.root, "CRON_SECRET").filter(|v| !v.is_empty()) else {
+        util::log(&shell.root, "No CRON_SECRET in .env.local, so automatic research is off. Run Setup.cmd.");
+        return;
+    };
+    let opened = Instant::now();
+    let grace = grace.unwrap_or(REPORT_GRACE);
+    let mut followups_checked = false;
+    let mut next_try = opened + grace;
+    let call = |path: &str, minutes: u64| util::http_get(&format!("{}{}", BASE, path), Some(&secret), Duration::from_secs(minutes * 60));
+    let short = |r: Result<String, String>| -> String { r.unwrap_or_else(|e| e).chars().take(200).collect() };
+    loop {
+        std::thread::sleep(Duration::from_secs(if opened.elapsed() < grace { 5 } else { 60 }));
+        if shell.quitting.load(Ordering::SeqCst) {
+            return;
+        }
+        // Not while the server is down or being updated.
+        if Instant::now() < next_try || !shell.server_ready.load(Ordering::SeqCst) || shell.busy.load(Ordering::SeqCst) {
+            continue;
+        }
+        let Some(st) = run_status() else { continue };
+        if st["state"] == "running" || st["weekly"] == true {
+            continue;
+        }
+        if st["reportDue"] == true {
+            util::log(&shell.root, "The automatic report is due; starting it");
+            let r = call("/api/research?ifDue=1", 26);
+            let started = r.as_ref().map(|b| b.contains("reportId")).unwrap_or(false);
+            util::log(&shell.root, &format!("Automatic report: {}", short(r)));
+            while server::research_running() && !shell.quitting.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_secs(15));
+            }
+            // A refusal (e.g. Claude Code signed out) is tried again later, not every minute.
+            next_try = Instant::now() + Duration::from_secs(if started { 5 * 60 } else { 30 * 60 });
+            if !started {
+                continue;
+            }
+        } else if followups_checked {
+            continue;
+        }
+        followups_checked = true;
+        let r = call("/api/weekly?run=1", 60);
+        util::log(&shell.root, &format!("Follow-ups: {}", short(r)));
+    }
+}
+
 // ---- Bridge commands (window.desk) ----
 #[tauri::command]
 fn desk_info() -> Value {
@@ -488,8 +563,8 @@ async fn desk_check_update(app: AppHandle, shell: State<'_, S>) -> Result<Update
     let s = tauri::async_runtime::spawn_blocking(move || {
         let prev = shell.update.lock().unwrap().clone();
         let s = updater::check(&shell.root, &prev);
-        *shell.update.lock().unwrap() = s.clone();
-        s
+        util::log(&shell.root, &format!("Update check (asked): {}", s.status));
+        store_update(&shell, s)
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -643,29 +718,29 @@ fn main() {
                 return Ok(());
             }
 
-            let (h2, s2) = (handle.clone(), shell.clone());
-            std::thread::spawn(move || {
-                if let Err(e) = prepare_and_open(&h2, &s2, &start_path) {
-                    show_error(&h2, &s2, &e);
-                    return;
-                }
-                // Catch-up: if the PC was off at 6 AM, start today's research now (skips itself if the report is
-                // fresh), then whatever follows a daily report and is due (lib/followups.ts).
-                if let Some(secret) = util::read_env(&s2.root, "CRON_SECRET").filter(|v| !v.is_empty()) {
-                    if std::env::var("STD_SELFTEST").is_err() {
-                        let _ = util::http_get(&format!("{}/api/research?ifOlderThanHours=20", BASE), Some(&secret), Duration::from_secs(25 * 60));
-                        let _ = util::http_get(&format!("{}/api/weekly?run=1", BASE), Some(&secret), Duration::from_secs(60 * 60));
-                    }
-                }
-            });
+            // Updates first: the last check's result shows at once if it still applies, and a fresh check
+            // starts now, alongside the server, so "Update available" is there as soon as the page is.
             let (h3, s3) = (handle.clone(), shell.clone());
             std::thread::spawn(move || {
-                std::thread::sleep(Duration::from_secs(15));
+                if let Some(saved) = updater::saved_available(&s3.root) {
+                    util::log(&s3.root, &format!("Update available since the last check ({} -> {})", saved.head, saved.remote));
+                    let saved = store_update(&s3, saved);
+                    emit(&h3, "update", serde_json::to_value(&saved).unwrap_or(Value::Null));
+                }
                 loop {
                     check_soon(h3.clone(), s3.clone());
                     std::thread::sleep(CHECK_EVERY);
                 }
             });
+
+            let (h2, s2) = (handle.clone(), shell.clone());
+            std::thread::spawn(move || {
+                if let Err(e) = prepare_and_open(&h2, &s2, &start_path) {
+                    show_error(&h2, &s2, &e);
+                }
+            });
+            let s4 = shell.clone();
+            std::thread::spawn(move || report_schedule(s4));
             Ok(())
         })
         .on_window_event(|window, event| {

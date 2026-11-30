@@ -1,6 +1,7 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import { checkClaude } from "@/lib/claude";
 import { claimRunSlot, currentStatus, executeRun, isActive, markStarted, releaseRunSlot } from "@/lib/runner";
+import { getSchedule } from "@/lib/schedule";
 import { getLatestReport } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
@@ -8,9 +9,10 @@ export const dynamic = "force-dynamic";
 const cooldownMs = () => Number(process.env.UPDATE_COOLDOWN_MINUTES ?? 10) * 60 * 1000;
 
 /**
- * GET — the daily run. Windows Task Scheduler (launcher/daily-run.ps1) and the
- * launcher's catch-up call it with `Authorization: Bearer $CRON_SECRET`.
- * `?ifOlderThanHours=20` skips the run when the latest report is fresher than that.
+ * GET — the automatic report. The 6 AM task (launcher/daily-run.ps1) and the desktop app call it with
+ * `Authorization: Bearer $CRON_SECRET` and `?ifDue=1`, which skips the run until 24 hours after the last
+ * report started (lib/schedule.ts). `?ifOlderThanHours=N` (older callers) skips it while the latest report
+ * is fresher than N hours.
  */
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
@@ -25,6 +27,12 @@ export async function GET(req: NextRequest) {
   try {
     if (isActive(await currentStatus())) {
       return NextResponse.json({ ok: true, skipped: "A run is already in progress" });
+    }
+    if (req.nextUrl.searchParams.get("ifDue") === "1") {
+      const schedule = await getSchedule();
+      if (!schedule.reportDue) {
+        return NextResponse.json({ ok: true, skipped: `Not due yet (next report in ${schedule.nextReportInMinutes} min)`, ...schedule });
+      }
     }
     const maxAge = Number(req.nextUrl.searchParams.get("ifOlderThanHours"));
     if (maxAge > 0) {

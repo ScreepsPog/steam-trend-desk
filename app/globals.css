@@ -706,8 +706,8 @@ code, pre, kbd { font-family: var(--code); }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .cat.v-build { background: color-mix(in srgb, var(--good) 3%, var(--bg-2)); } }
 :root[data-theme="light"] .cat.v-build { background: color-mix(in srgb, var(--good) 3%, var(--bg-2)); }
 
-/* ---- Desktop app: title bar and update panel, only under html[data-desk]. The Rust app (desktop/) adds
-   html[data-shell="tauri"]: it draws its own window buttons (.desk-winctl), so no space is kept for Windows'. ---- */
+/* ---- Desktop app (desktop/): title bar and update panel, only under html[data-desk]. The bar draws the
+   window buttons itself (.desk-winctl). ---- */
 .link-btn { background: none; border: 0; padding: 0; font: 600 13px var(--sans); color: var(--accent); cursor: pointer; }
 .link-btn:hover { text-decoration: underline; }
 html[data-desk] { --desk-h: 40px; }
@@ -726,8 +726,7 @@ html[data-desk] .masthead > .nav-link, html[data-desk] .controls > .nav-link { d
   position: fixed; inset: 0 0 auto; height: var(--desk-h); z-index: 50; display: flex; align-items: stretch; gap: 4px;
   background: var(--titlebar); color: var(--titlebar-text); font: 500 13.5px var(--sans); -webkit-app-region: drag; user-select: none;
   transition: box-shadow 0.15s;
-  /* Windows draws minimize/maximize/close at the right; leave their width free. */
-  padding-left: 6px; padding-right: max(150px, calc(100% - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100%)));
+  padding-left: 6px;
 }
 .desk-bar button, .desk-bar a { -webkit-app-region: no-drag; }
 /* No edge at the top of the page; a hairline once the page scrolls under the bar. */
@@ -736,7 +735,7 @@ html[data-desk] .masthead > .nav-link, html[data-desk] .controls > .nav-link { d
 .desk-nav-arrows:hover { opacity: 1; }
 .desk-nav-arrows button { width: 28px; height: 28px; display: grid; place-items: center; background: none; border: 0; border-radius: 3px; color: var(--titlebar-text); cursor: pointer; }
 .desk-nav-arrows button:hover { background: color-mix(in srgb, var(--titlebar-on) 10%, transparent); color: var(--titlebar-on); }
-.desk-nav-arrows svg, .desk-update svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.desk-nav-arrows svg, .desk-update svg, .desk-check svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .desk-tabs { display: flex; align-items: stretch; gap: 2px; min-width: 0; overflow: hidden; }
 .desk-tabs a { display: flex; align-items: center; padding: 0 12px; color: var(--titlebar-text); text-decoration: none; white-space: nowrap; border-bottom: 2px solid transparent; border-top: 2px solid transparent; }
 .desk-tabs a:hover { color: var(--titlebar-on); text-decoration: none; }
@@ -752,15 +751,22 @@ html[data-desk] .masthead > .nav-link, html[data-desk] .controls > .nav-link { d
   .desk-update { animation: desk-arrive 0.5s ease-out 1; }
   @keyframes desk-arrive { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
 }
+/* Quiet until there's something to install: bar-coloured text, the green button replaces it. */
+.desk-check {
+  display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 10px; border: 0; border-radius: 2px; cursor: pointer;
+  font: 500 12.5px var(--sans); color: var(--titlebar-text); background: none;
+}
+.desk-check:hover, .desk-check[aria-expanded="true"] { color: var(--titlebar-on); background: color-mix(in srgb, var(--titlebar-on) 10%, transparent); }
+.desk-check.checking svg { animation: desk-spin 0.9s linear infinite; }
+@keyframes desk-spin { to { transform: rotate(360deg); } }
+@media (max-width: 1000px) { .desk-check span { display: none; } }
 .desk-bar :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 .desk-panel {
-  position: fixed; top: calc(var(--desk-h) + 6px); right: max(150px, calc(100% - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100%))); z-index: 60;
+  position: fixed; top: calc(var(--desk-h) + 6px); right: 12px; z-index: 60;
   width: min(380px, calc(100vw - 24px)); padding: 16px 18px; display: grid; gap: 10px; -webkit-app-region: no-drag; user-select: text;
   background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
-html[data-shell="tauri"] .desk-bar { padding-right: 0; }
-html[data-shell="tauri"] .desk-panel { right: 12px; }
 .desk-winctl { display: flex; align-items: stretch; flex: none; }
 .desk-winctl button { width: 46px; display: grid; place-items: center; border: 0; background: transparent; color: var(--titlebar-text); cursor: pointer; }
 .desk-winctl button:hover { background: color-mix(in srgb, var(--titlebar-on) 12%, transparent); color: var(--titlebar-on); }
@@ -785,7 +791,7 @@ html[data-shell="tauri"] .desk-panel { right: 12px; }
 html[data-desk] { scroll-padding-top: var(--desk-h); }
 
 /* Scrollbars: a slim thumb in the page's own ink on a clear track, so they sit in the theme instead of
-   Windows' grey. ::-webkit-scrollbar (Chromium/Electron) gives the rounded, inset thumb; Firefox gets the
+   Windows' grey. ::-webkit-scrollbar (Chromium/WebView2) gives the rounded, inset thumb; Firefox gets the
    standard properties. The 3px transparent border insets the thumb from the window edge. */
 :root { --sb-thumb: color-mix(in srgb, var(--muted) 45%, transparent); --sb-thumb-hover: color-mix(in srgb, var(--accent) 55%, var(--muted)); }
 @supports not selector(::-webkit-scrollbar) {

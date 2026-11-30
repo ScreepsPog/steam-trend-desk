@@ -53,13 +53,7 @@ try {
     return
   }
 
-  # Catch-up: if the PC was off at 6 AM, start today's research now (skips itself if the report is fresh).
-  # The server refuses to run if Claude Code isn't signed in with your subscription.
-  $secret = Get-EnvValue 'CRON_SECRET'
-  if ($secret) {
-    Start-Process -FilePath 'curl.exe' -WindowStyle Hidden -ArgumentList '-s', '-m', '1500',
-      '-H', "`"Authorization: Bearer $secret`"", "`"$Url/api/research?ifOlderThanHours=20`""
-  }
+  # Opening the app never starts research: the 6 AM task makes the report once it's due (lib/schedule.ts).
 
   # Wait for the window to open, then until it's closed.
   for ($i = 0; $i -lt 30 -and -not (Get-AppWindowProcesses); $i++) { Start-Sleep -Seconds 1 }

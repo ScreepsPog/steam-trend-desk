@@ -87,6 +87,8 @@ export interface Niche {
 export interface Report {
   id: string;
   generatedAt: string; // ISO
+  /** When the run that made it started (ISO). The 24-hour schedule counts from here (lib/schedule.ts). */
+  startedAt?: string;
   origin: "seed" | "manual" | "scheduled";
   model?: string;
   headline: string;

@@ -8,10 +8,10 @@ import { relative } from "@/lib/format";
 /**
  * The desktop app's title bar (only inside the desktop app; in a browser this renders nothing). It takes
  * the colour of the page's top glow so it reads as part of the page: back/forward, the app's sections as
- * tabs, and, only when GitHub has something new, a green "Update available" button that opens the update
- * panel. Updating always waits for a click. In the Rust app (desktop/, `desk.shell === "tauri"`) the bar
- * draws the min/max/close buttons and is the window's drag area (data-tauri-drag-region); in the older
- * Electron app Windows draws those buttons over the right edge (titleBarOverlay), so the bar leaves room.
+ * tabs, "Check for updates" (or, when GitHub has something new, a green "Update available") that opens the
+ * update panel, and the min/max/close buttons. Updating always waits for a click. The desktop app
+ * (desktop/) checks the moment it opens and remembers the last result, so the green button is there as
+ * soon as the page is. The bar is the window's drag area (data-tauri-drag-region).
  */
 
 interface UpdateChange {
@@ -40,9 +40,9 @@ interface DeskApi {
   onOpenUpdate(fn: () => void): () => void;
   setTheme(mode: "dark" | "light"): void;
   nav(dir: "back" | "forward"): void;
-  /** "tauri" in the Rust app; missing in the Electron one. */
+  /** "tauri": the desktop app (desktop/). */
   shell?: string;
-  /** Rust app only: the window buttons. */
+  /** The window buttons. */
   win?(action: "minimize" | "maximize" | "close"): void;
 }
 declare global {
@@ -51,7 +51,7 @@ declare global {
   }
 }
 
-/** Fired by <CheckForUpdates> (report footer) to open the panel and check now. */
+/** Fired by <CheckForUpdates> (report footer) and the bar's own button to open the panel and check now. */
 const OPEN_EVENT = "desk:open-update-panel";
 
 const TABS = [
@@ -92,6 +92,7 @@ export default function DeskTitleBar() {
     const offOpen = d.onOpenUpdate(() => setOpen(true));
     const onOpen = () => {
       setOpen(true);
+      setU((cur) => (cur && cur.status !== "available" ? { ...cur, status: "checking", message: "" } : cur));
       d.checkUpdate().then(setU);
     };
     window.addEventListener(OPEN_EVENT, onOpen);
@@ -176,16 +177,31 @@ export default function DeskTitleBar() {
         ))}
       </nav>
       <div className="desk-right" data-tauri-drag-region>
-        {available && (
+        {available ? (
           <button ref={pillRef} type="button" className="desk-update" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((o) => !o)}>
             <svg viewBox="0 0 16 16" aria-hidden="true">
               <path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10" />
             </svg>
             {u?.queued ? "Update queued" : "Update available"}
           </button>
+        ) : (
+          <button
+            ref={pillRef}
+            type="button"
+            className={u?.status === "checking" ? "desk-check checking" : "desk-check"}
+            aria-expanded={open}
+            aria-haspopup="dialog"
+            title={u?.checkedAt ? `Last checked ${relative(u.checkedAt)}` : "Check GitHub for a newer version"}
+            onClick={() => (open ? setOpen(false) : window.dispatchEvent(new Event(OPEN_EVENT)))}
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" />
+            </svg>
+            <span>{u?.status === "checking" ? "Checking…" : "Check for updates"}</span>
+          </button>
         )}
       </div>
-      {desk.shell === "tauri" && desk.win && <WindowControls win={desk.win} />}
+      {desk.win && <WindowControls win={desk.win} />}
 
       {open && u && (
         <div ref={panelRef} className="desk-panel" role="dialog" aria-label="App updates">
@@ -234,8 +250,11 @@ export default function DeskTitleBar() {
               <p className="desk-panel-sub">
                 {u.message || (u.head ? `Version ${u.head}.` : "")} {u.checkedAt && u.status !== "checking" ? `Checked ${relative(u.checkedAt)}.` : ""}
               </p>
+              {u.status === "error" && (
+                <p className="desk-note">To install the latest version by hand, close the app and double-click &quot;Update.cmd&quot; in the app folder.</p>
+              )}
               <div className="desk-actions">
-                <button type="button" className="desk-btn-later" onClick={() => desk.checkUpdate().then(setU)} disabled={u.status === "checking"}>
+                <button type="button" className="desk-btn-later" onClick={() => window.dispatchEvent(new Event(OPEN_EVENT))} disabled={u.status === "checking"}>
                   Check again
                 </button>
               </div>
@@ -262,7 +281,7 @@ export function CheckForUpdates() {
   );
 }
 
-/** Minimize / maximize / close, drawn like Windows' own caption buttons (Rust app only). */
+/** Minimize / maximize / close, drawn like Windows' own caption buttons. */
 function WindowControls({ win }: { win: NonNullable<DeskApi["win"]> }) {
   return (
     <div className="desk-winctl">

@@ -50,7 +50,7 @@ export async function markStarted(origin: "manual" | "scheduled") {
 export async function executeRun(origin: "manual" | "scheduled") {
   const startedAt = (await getStatus()).startedAt ?? new Date().toISOString();
   try {
-    const report = await runResearch(origin);
+    const report = { ...(await runResearch(origin)), startedAt };
     await saveReport(report);
     // Then, in the background (never fails the run): the idea of the day, the weekly review once the
     // week has all 7 daily reports, and the ideas of the week (lib/followups.ts).

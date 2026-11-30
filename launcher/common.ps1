@@ -83,13 +83,11 @@ function Start-Server {
   throw "The server didn't start. See $LogDir\server.err.log"
 }
 
-# The desktop app. The Rust app (desktop/, built into desktop\bin and delivered by updates like any file) is
-# preferred; the older Electron app (electron/main.cjs, installed by npm into node_modules) is the fallback
-# for a PC without Microsoft's WebView2 runtime, which the Rust app draws its window with.
+# The desktop app (desktop/, built into desktop\bin and delivered by updates like any file). It draws its
+# window with Microsoft's WebView2 runtime, which ships with Windows 11 and comes with Edge on Windows 10.
 $LauncherName = 'Steam Trend Desk.exe'
 $RustApp = Join-Path $Root 'desktop\bin\Steam Trend Desk.exe'
 
-# WebView2 ships with Windows 11 and comes with Edge on Windows 10.
 function Test-WebView2 {
   $id = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
   foreach ($k in "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\$id", "HKLM:\SOFTWARE\Microsoft\EdgeUpdate\Clients\$id", "HKCU:\SOFTWARE\Microsoft\EdgeUpdate\Clients\$id") {
@@ -99,52 +97,20 @@ function Test-WebView2 {
   return $false
 }
 
-function Get-ElectronPath {
-  $exe = Join-Path $Root 'node_modules\electron\dist\electron.exe'
-  if (Test-Path $exe) { return $exe } else { return $null }
-}
-
-# Returns the desktop app's exe: the Rust app when it's there and WebView2 is installed; otherwise it makes
-# the Electron one, "Steam Trend Desk.exe": a copy of electron.exe with the app's icon and name, plus a
-# resources\app stub that points it at this folder's electron\main.cjs, so it opens the app with no script
-# or arguments (npm ci replaces the dist folder, so Setup and apply-update.ps1 call this again).
-# $null when neither is available (the shortcuts then use the browser-window launcher).
+# Returns the desktop app's exe, or $null when it can't run here (no exe, or no WebView2): the shortcuts
+# then use the older browser-window launcher.
 function Ensure-DesktopLauncher {
-  $ErrorActionPreference = 'Continue'
   if ((Test-Path $RustApp) -and (Test-WebView2)) { return $RustApp }
-  $dist = Join-Path $Root 'node_modules\electron\dist'
-  $src = Join-Path $dist 'electron.exe'
-  if (-not (Test-Path $src)) { return $null }
-  $exe = Join-Path $dist $LauncherName
-  if (-not (Test-Path $exe) -or (Get-Item $src).LastWriteTimeUtc -gt (Get-Item $exe).LastWriteTimeUtc) {
-    Copy-Item -LiteralPath $src -Destination $exe -Force
-    $rcedit = Join-Path $Root 'node_modules\rcedit\bin\rcedit-x64.exe'
-    if (Test-Path $rcedit) {
-      & $rcedit $exe --set-icon (Join-Path $PSScriptRoot 'app.ico') `
-        --set-version-string FileDescription 'Steam Trend Desk' --set-version-string ProductName 'Steam Trend Desk' `
-        --set-version-string OriginalFilename $LauncherName --set-version-string InternalName 'Steam Trend Desk' 2>&1 | Out-Null
-    }
-  }
-  $appDir = Join-Path $dist 'resources\app'
-  New-Item -ItemType Directory -Force -Path $appDir | Out-Null
-  $version = '1.0.0'
-  try { $version = (Get-Content (Join-Path $Root 'package.json') -Raw | ConvertFrom-Json).version } catch {}
-  $utf8 = New-Object System.Text.UTF8Encoding $false
-  # Same "name" as the repo's package.json, so the exe and "npm run desktop" share one app profile.
-  $pkg = [ordered]@{ name = 'steam-trends'; productName = 'Steam Trend Desk'; version = $version; main = 'index.cjs' } | ConvertTo-Json
-  [System.IO.File]::WriteAllText((Join-Path $appDir 'package.json'), $pkg, $utf8)
-  $mainJs = (Join-Path $Root 'electron\main.cjs') | ConvertTo-Json
-  [System.IO.File]::WriteAllText((Join-Path $appDir 'index.cjs'), "// Written by launcher/common.ps1 Ensure-DesktopLauncher.`nrequire($mainJs);`n", $utf8)
-  return $exe
+  return $null
 }
 
 # Windows of this app: the desktop app, or the older browser window (its own Edge/Chrome profile).
 function Get-AppWindowProcesses {
   $needle = $ProfileDir.ToLower()
   $rootNeedle = $Root.ToLower()
-  Get-CimInstance Win32_Process -Filter "Name='msedge.exe' OR Name='chrome.exe' OR Name='electron.exe' OR Name='$LauncherName'" -ErrorAction SilentlyContinue |
+  Get-CimInstance Win32_Process -Filter "Name='msedge.exe' OR Name='chrome.exe' OR Name='$LauncherName'" -ErrorAction SilentlyContinue |
     Where-Object {
-      $desk = ($_.Name -eq 'electron.exe' -or $_.Name -eq $LauncherName)
+      $desk = ($_.Name -eq $LauncherName)
       $_.CommandLine -and (
         (-not $desk -and $_.CommandLine.ToLower().Contains($needle)) -or
         ($desk -and $_.CommandLine.ToLower().Contains($rootNeedle) -and $_.CommandLine -notmatch '--type=')
@@ -201,7 +167,7 @@ function Find-AppBrowser {
 }
 
 # ---- Updates from GitHub ---------------------------------------------------------
-# The desktop app checks for updates itself and applies them only when asked (electron/updater.cjs);
+# The desktop app checks for updates itself and applies them only when asked (desktop/src/updater.rs);
 # these helpers are shared with launcher/apply-update.ps1 and Setup.cmd. Setup.cmd connects the folder
 # once. AUTO_UPDATE=0 in .env.local turns update checks off.
 $RepoUrl = 'https://github.com/ScreepsPog/steam-trend-desk.git'

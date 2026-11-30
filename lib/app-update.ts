@@ -2,7 +2,7 @@ import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 
-/** The last applied update (.data/update.json), written by electron/main.cjs or launcher/apply-update.ps1. */
+/** The last applied update (.data/update.json), written by the desktop app (desktop/src/main.rs) or launcher/apply-update.ps1. */
 export interface AppUpdate {
   checkedAt: string;
   status: "updated" | "current" | "skipped" | "failed";

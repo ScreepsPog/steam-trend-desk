@@ -1,6 +1,6 @@
 # Finishes an update that changes the app's packages (package.json / package-lock.json).
-# The desktop app opens this in its own console window and quits, because npm can't replace a running
-# Electron. Update.cmd runs it too (by hand, any time). It closes the app if it's still open, gets the
+# The desktop app opens this in its own console window and quits, because npm can't replace files the
+# running server holds and the app can't replace its own exe. Update.cmd runs it too (by hand, any time). It closes the app if it's still open, gets the
 # latest version from GitHub, reinstalls the packages, builds, and reopens the app.
 # Everything it prints is also saved to .data\logs\update.log.
 param([int]$WaitPid = 0)
@@ -48,16 +48,15 @@ function Invoke-Logged([string]$Exe, [string[]]$StepArgs) {
   return $LASTEXITCODE
 }
 
-# Every process running from the installed desktop app (Electron or the Rust app, with helper processes), and
-# node processes running from this folder (the app's server or a build): npm can't replace files they hold open.
+# The desktop app (running from desktop\bin), and node processes running from this folder (the app's server
+# or a build): the update can't replace files they hold open.
 function Get-BlockingProcesses {
-  $dist = (Join-Path $Root 'node_modules\electron\dist').ToLower()
   $rustBin = (Join-Path $Root 'desktop\bin').ToLower()
   $rootLower = $Root.ToLower()
   try {
-    @(Get-CimInstance Win32_Process -Filter "Name='electron.exe' OR Name='$LauncherName' OR Name='node.exe'" -ErrorAction Stop |
+    @(Get-CimInstance Win32_Process -Filter "Name='$LauncherName' OR Name='node.exe'" -ErrorAction Stop |
       Where-Object {
-        ($_.ExecutablePath -and ($_.ExecutablePath.ToLower().StartsWith($dist) -or $_.ExecutablePath.ToLower().StartsWith($rustBin))) -or
+        ($_.ExecutablePath -and $_.ExecutablePath.ToLower().StartsWith($rustBin)) -or
         ($_.Name -eq 'node.exe' -and $_.CommandLine -and $_.CommandLine.ToLower().Contains($rootLower))
       })
   } catch { @() }
@@ -101,11 +100,6 @@ if ($code -ne 0) {
   $code = Invoke-Logged 'npm.cmd' @('ci', '--no-fund', '--no-audit')
 }
 if ($code -ne 0) { Fail 'Installing packages failed (see the messages above). Run Setup.cmd to repair the app.' }
-# Electron's own download sometimes fails quietly during npm ci; try it once more.
-if (-not (Get-ElectronPath) -and (Test-Path 'node_modules\electron\install.js')) {
-  Write-Host 'Downloading the desktop app (Electron) again...'
-  Invoke-Logged 'node.exe' @('node_modules\electron\install.js') | Out-Null
-}
 Write-Host "`nBuilding..."
 $code = Invoke-Logged 'npm.cmd' @('run', 'build')
 if ($code -ne 0) { Fail 'The build failed (see the messages above). Run Setup.cmd to see the error.' -Reopen }
@@ -116,6 +110,6 @@ Save-UpdateState ([ordered]@{ checkedAt = $now; status = 'updated'; message = "U
 Write-Log 'launcher' "Updated to $head (packages reinstalled)"
 Write-Host "`nUpdated to $head. Reopening the app..." -ForegroundColor Green
 
-# 4. npm ci replaced the Electron folder: make Steam Trend Desk.exe again, then reopen the app.
+# 4. Reopen the app.
 Finish
 Open-App
