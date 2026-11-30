@@ -117,6 +117,38 @@ pub fn check(root: &Path, prev: &UpdateState) -> UpdateState {
     s
 }
 
+/// Files the update changes (this copy's HEAD against origin/<branch>, as last fetched).
+pub fn incoming_files(root: &Path) -> Vec<String> {
+    let range = format!("origin/{}", branch(root));
+    git(root, &["diff", "--name-only", "HEAD", &range], Duration::from_secs(30)).out.lines().map(String::from).collect()
+}
+
+/// Reinstalls the app's packages (npm ci), hidden, with its output in .data/logs/update.log. One retry:
+/// antivirus or a closing process can hold a file for a moment.
+pub fn npm_ci(root: &Path) -> Result<(), String> {
+    let run = || -> Result<(), String> {
+        let log = std::fs::OpenOptions::new().create(true).append(true).open(util::logs_dir(root).join("update.log")).map_err(|e| e.to_string())?;
+        let mut c = util::hidden(if cfg!(windows) { "npm.cmd" } else { "npm" });
+        c.args(["ci", "--no-fund", "--no-audit"])
+            .current_dir(root)
+            .stdin(std::process::Stdio::null())
+            .stdout(log.try_clone().map_err(|e| e.to_string())?)
+            .stderr(log);
+        match c.status() {
+            Ok(st) if st.success() => Ok(()),
+            Ok(st) => Err(format!("exit {}", st.code().unwrap_or(-1))),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err("Node.js isn't installed or isn't on PATH. Run Setup.cmd.".into()),
+            Err(e) => Err(e.to_string()),
+        }
+    };
+    util::log(root, "Installing packages (npm ci)");
+    run().or_else(|e| {
+        util::log(root, &format!("npm ci failed ({}); trying once more", e));
+        std::thread::sleep(Duration::from_secs(8));
+        run()
+    })
+}
+
 /// Fast-forwards to origin/<branch>. Ok((short head, changed files)).
 pub fn pull(root: &Path) -> Result<(String, Vec<String>), String> {
     let t = Duration::from_secs(60);

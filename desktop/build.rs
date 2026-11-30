@@ -9,6 +9,8 @@ fn main() {
         "desk_theme",
         "desk_window",
         "desk_open_external",
+        "desk_retry_update",
+        "desk_open_logs",
         "desk_selftest",
     ];
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(commands)))

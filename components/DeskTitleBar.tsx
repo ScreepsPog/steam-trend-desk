@@ -222,7 +222,7 @@ export default function DeskTitleBar() {
               </ol>
               {u.dirty && <p className="desk-note warn">Files in the app folder were edited on this PC. Commit or undo those edits before updating, so they aren&apos;t lost.</p>}
               {u.needsReinstall && !u.dirty && (
-                <p className="desk-note">This update changes the app&apos;s packages. The app closes and a window shows each step while they reinstall (a few minutes), then the app reopens.</p>
+                <p className="desk-note">This update installs new components too, so it takes a few minutes. The app shows each step and opens again by itself.</p>
               )}
               {u.queued ? (
                 <p className="desk-note">The update starts by itself as soon as the research run finishes, then the app restarts.</p>

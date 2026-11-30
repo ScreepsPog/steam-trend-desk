@@ -1,20 +1,28 @@
 <!doctype html>
-<!-- Shown by the desktop app (desktop/src/main.rs) while the local server starts, while the app rebuilds
-     after an update, or when starting failed. It asks the app for its status (desk_loading_state) and
-     switches to the app page with location.replace, so Back never returns here. Text only, never HTML. -->
+<!-- Shown by the desktop app (desktop/src/main.rs) while the local server starts, while an update installs
+     (the update screen: steps, progress, what's new), or when starting failed. It asks the app for its
+     status (desk_loading_state) and switches to the app page with location.replace, so Back never returns
+     here. Everything from the app is set as text, never HTML. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <title>Steam Trend Desk</title>
 <style>
-  :root { --bg: #1b2838; --bar: #2a475e; --text: #dfe5ea; --muted: #8f9eab; --accent: #66c0f4; --line: #2c4259; --bad: #e06c5a; color-scheme: dark; }
-  @media (prefers-color-scheme: light) {
-    :root { --bg: #e9eef3; --bar: #c7d7e5; --text: #1b2838; --muted: #556677; --accent: #1a6aa8; --line: #c9d4de; --bad: #b5322a; color-scheme: light; }
+  :root {
+    --bg: #1b2838; --bar: #2a475e; --panel: #16202d; --text: #dfe5ea; --muted: #8f9eab; --accent: #66c0f4; --accent-2: #1a9fff;
+    --line: #2c4259; --good: #75b022; --bad: #e06c5a; --track: rgba(255, 255, 255, 0.08); color-scheme: dark;
   }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #e9eef3; --bar: #c7d7e5; --panel: #f7f9fb; --text: #1b2838; --muted: #556677; --accent: #1a6aa8; --accent-2: #2a8bd6;
+      --line: #c9d4de; --good: #5a8a16; --bad: #b5322a; --track: rgba(27, 40, 56, 0.1); color-scheme: light;
+    }
+  }
+  * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
   body {
-    background: linear-gradient(180deg, var(--bar) 0, var(--bg) 360px); color: var(--text);
-    font: 15px/1.5 "Segoe UI", system-ui, sans-serif; display: flex; flex-direction: column; user-select: none;
+    background: radial-gradient(1200px 420px at 50% -60px, var(--bar), transparent 70%), var(--bg); color: var(--text);
+    font: 15px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; display: flex; flex-direction: column; user-select: none;
   }
   /* The window has no system title bar: this strip is the draggable bar until the app loads. */
   .bar { height: 40px; flex: none; display: flex; align-items: center; }
@@ -23,53 +31,227 @@
   .bar button:hover { background: color-mix(in srgb, var(--text) 12%, transparent); color: var(--text); }
   .bar button.close:hover { background: #c42b1c; color: #fff; }
   .bar svg { width: 10px; height: 10px; stroke: currentColor; stroke-width: 1; fill: none; }
-  main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; }
+  main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px 24px 48px; }
+  [hidden] { display: none !important; }
+
+  /* ---- Starting / error ---- */
+  .start { display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
   .spinner { width: 38px; height: 38px; border-radius: 50%; border: 4px solid var(--line); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
-  h1 { margin: 0; font-size: 20px; font-weight: 600; }
-  p { margin: 0; color: var(--muted); font-size: 14px; max-width: 460px; user-select: text; }
-  .error .spinner { display: none; }
-  .error h1 { color: var(--bad); }
+  h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+  p { margin: 0; color: var(--muted); font-size: 14px; max-width: 480px; user-select: text; }
+  .start.error .spinner { display: none; }
+  .start.error h1 { color: var(--bad); }
   code { font: 12px ui-monospace, Consolas, monospace; word-break: break-all; }
+
+  /* ---- Update screen ---- */
+  .upd { width: min(540px, 100%); display: grid; gap: 22px; animation: rise 0.35s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .upd-head { display: flex; align-items: center; gap: 16px; }
+  .mark {
+    width: 52px; height: 52px; flex: none; border-radius: 10px; display: grid; place-items: center; font-size: 22px; color: #10202f;
+    background: linear-gradient(135deg, #66c0f4, #e3b75c); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  }
+  .upd.working .mark { animation: breathe 2.4s ease-in-out infinite; }
+  @keyframes breathe { 50% { transform: scale(1.05); box-shadow: 0 8px 28px rgba(102, 192, 244, 0.35); } }
+  .upd-head h1 { font-size: 22px; }
+  .ver { margin-top: 2px; font: 13px "Segoe UI", system-ui, sans-serif; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .ver b { font: 600 12px ui-monospace, Consolas, monospace; color: var(--text); background: var(--track); padding: 1px 6px; border-radius: 3px; }
+
+  .progress { display: grid; gap: 8px; }
+  .track { height: 8px; border-radius: 99px; background: var(--track); overflow: hidden; position: relative; }
+  .fill {
+    position: absolute; inset: 0 auto 0 0; width: 0; border-radius: inherit; transition: width 0.6s ease-out;
+    background: linear-gradient(90deg, var(--accent-2), var(--accent));
+  }
+  .fill::after {
+    content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+    transform: translateX(-100%); animation: sheen 1.6s ease-in-out infinite;
+  }
+  @keyframes sheen { to { transform: translateX(100%); } }
+  .upd.failed .fill { background: var(--bad); }
+  .upd.failed .fill::after, .upd.done .fill::after { display: none; }
+  .upd.done .fill { background: var(--good); }
+  .progress-meta { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+  .progress-meta span:last-child { font-variant-numeric: tabular-nums; }
+
+  .steps { list-style: none; margin: 0; padding: 4px 0; display: grid; gap: 2px; }
+  .steps li { display: flex; align-items: center; gap: 12px; padding: 7px 0; font-size: 14.5px; color: var(--muted); transition: color 0.2s; }
+  .steps li.active { color: var(--text); font-weight: 600; }
+  .steps li.done { color: var(--text); }
+  .dot { width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--line); }
+  .steps li.active .dot { border-color: var(--track); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
+  .steps li.done .dot { border-color: var(--good); background: var(--good); }
+  .steps li.done .dot::after { content: ""; width: 9px; height: 5px; border: 2px solid #fff; border-top: 0; border-right: 0; transform: translateY(-1px) rotate(-45deg); }
+  .steps li.failed { color: var(--bad); font-weight: 600; }
+  .steps li.failed .dot { border-color: var(--bad); background: var(--bad); animation: none; }
+  .steps li.failed .dot::after { content: "!"; color: #fff; font: 700 12px "Segoe UI", sans-serif; }
+
+  .news { border: 1px solid var(--line); border-radius: 6px; background: color-mix(in srgb, var(--panel) 70%, transparent); }
+  .news summary { cursor: pointer; padding: 10px 14px; font-size: 13px; font-weight: 600; color: var(--text); list-style: none; display: flex; justify-content: space-between; }
+  .news summary::-webkit-details-marker { display: none; }
+  .news summary::after { content: "Show"; color: var(--accent); font-weight: 500; }
+  .news[open] summary::after { content: "Hide"; }
+  .news ul { margin: 0; padding: 0 14px 12px 32px; display: grid; gap: 4px; font-size: 13px; color: var(--muted); max-height: 150px; overflow-y: auto; user-select: text; }
+
+  .note { font-size: 13px; color: var(--muted); text-align: center; max-width: none; }
+  .fail { display: grid; gap: 14px; padding: 14px 16px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--bad) 45%, var(--line)); background: color-mix(in srgb, var(--bad) 8%, transparent); }
+  .fail p { color: var(--text); max-width: none; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn { font: 600 13.5px "Segoe UI", system-ui, sans-serif; padding: 9px 16px; border-radius: 3px; border: 0; cursor: pointer; }
+  .btn-go { color: #fff; background: linear-gradient(90deg, #75b022 5%, #588a1b 95%); }
+  .btn-go:hover { background: linear-gradient(90deg, #8ed629 5%, #6aa621 95%); }
+  .btn-quiet { color: var(--text); background: var(--track); }
+  .btn-quiet:hover { background: color-mix(in srgb, var(--text) 18%, transparent); }
+  .hint { font-size: 12.5px; color: var(--muted); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 3s !important; transition: none !important; } .fill::after { display: none; } }
 </style>
 </head>
 <body>
   <div class="bar">
     <div class="drag" data-tauri-drag-region></div>
     <button type="button" aria-label="Minimize" onclick="win('minimize')"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></button>
-    <button type="button" class="close" aria-label="Close" onclick="win('close')"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0 0 10"/></svg></button>
+    <button type="button" class="close" id="close" aria-label="Close" onclick="win('close')"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0 0 10"/></svg></button>
   </div>
-  <main id="main">
-    <div class="spinner" role="status" aria-label="Loading"></div>
-    <h1 id="title">Steam Trend Desk</h1>
-    <p id="msg">Starting…</p>
-    <p id="logs" hidden></p>
+  <main>
+    <div class="start" id="start">
+      <div class="spinner" role="status" aria-label="Loading"></div>
+      <h1 id="title">Steam Trend Desk</h1>
+      <p id="msg">Starting…</p>
+      <p id="logs" hidden></p>
+    </div>
+
+    <section class="upd working" id="upd" hidden aria-live="polite">
+      <div class="upd-head">
+        <div class="mark" aria-hidden="true">▲</div>
+        <div>
+          <h1 id="u-title">Updating Steam Trend Desk</h1>
+          <div class="ver" id="u-ver"></div>
+        </div>
+      </div>
+      <div class="progress">
+        <div class="track" role="progressbar" aria-label="Update progress" aria-valuemin="0" aria-valuemax="100" id="u-bar"><div class="fill" id="u-fill"></div></div>
+        <div class="progress-meta"><span id="u-step"></span><span id="u-time">0:00</span></div>
+      </div>
+      <ol class="steps" id="u-steps"></ol>
+      <div class="fail" id="u-fail" hidden>
+        <p id="u-error"></p>
+        <div class="actions">
+          <button type="button" class="btn btn-go" id="u-retry" onclick="retry()">Try again</button>
+          <button type="button" class="btn btn-quiet" onclick="invoke('desk_open_logs')">Open the logs folder</button>
+        </div>
+        <span class="hint">If it keeps failing: close the app and double-click “Update.cmd” in the app folder.</span>
+      </div>
+      <details class="news" id="u-news" hidden>
+        <summary id="u-news-title">What's new</summary>
+        <ul id="u-changes"></ul>
+      </details>
+      <p class="note" id="u-note">This usually takes a minute or two. The app reopens by itself when it's done.</p>
+    </section>
   </main>
 <script>
   var invoke = function (cmd, args) { return window.__TAURI_INTERNALS__.invoke(cmd, args || {}); };
   function win(action) { invoke('desk_window', { action: action }); }
-  var shown = '';
+  function $(id) { return document.getElementById(id); }
+  function text(el, t) { el.textContent = t == null ? '' : String(t); }
+
+  // How long each step usually takes (seconds): the bar eases toward the end of the running step, so it
+  // keeps moving without claiming to know exactly how far along npm or the build is.
+  var EXPECT = { 'Downloading the update': 8, 'Installing new components': 90, 'Preparing the new version': 60, 'Restarting': 6 };
+  var shown = '', upd = null, stepAt = Date.now(), lastStep = -1, startedAt = 0, done = false;
+
+  function retry() { $('u-retry').disabled = true; invoke('desk_retry_update'); }
+
+  function renderUpdate(u, error) {
+    $('start').hidden = true;
+    $('upd').hidden = false;
+    if (!startedAt) startedAt = Date.now();
+    if (u.current !== lastStep) { lastStep = u.current; stepAt = Date.now(); }
+    var failed = !!error;
+    $('upd').className = 'upd' + (failed ? ' failed' : ' working');
+    $('close').hidden = !failed;
+    text($('u-title'), failed ? "The update didn't finish" : 'Updating Steam Trend Desk');
+    var ver = $('u-ver');
+    ver.textContent = '';
+    if (u.from && u.to) {
+      var a = document.createElement('b'); a.textContent = u.from;
+      var b = document.createElement('b'); b.textContent = u.to;
+      ver.append('Version ', a, ' → ', b);
+    }
+    var list = $('u-steps');
+    list.textContent = '';
+    u.steps.forEach(function (s, i) {
+      var li = document.createElement('li');
+      li.className = i < u.current ? 'done' : i === u.current ? (failed ? 'failed' : 'active') : '';
+      var dot = document.createElement('span'); dot.className = 'dot';
+      li.append(dot, s);
+      list.appendChild(li);
+    });
+    text($('u-step'), failed ? 'Stopped at: ' + u.steps[u.current] : 'Step ' + (u.current + 1) + ' of ' + u.steps.length);
+    $('u-fail').hidden = !failed;
+    text($('u-error'), error);
+    $('u-retry').hidden = !u.retry;
+    $('u-retry').disabled = false;
+    $('u-note').hidden = failed;
+    var changes = u.changes || [];
+    $('u-news').hidden = changes.length === 0;
+    text($('u-news-title'), "What's new (" + changes.length + ' change' + (changes.length === 1 ? '' : 's') + ')');
+    var ul = $('u-changes');
+    ul.textContent = '';
+    changes.forEach(function (c) { var li = document.createElement('li'); li.textContent = c; ul.appendChild(li); });
+    upd = { u: u, failed: failed };
+  }
+
+  // Progress bar and elapsed time, between polls.
+  function tick() {
+    if (upd) {
+      var u = upd.u, n = u.steps.length, i = u.current;
+      var within = upd.failed ? 0.5 : 1 - Math.exp(-((Date.now() - stepAt) / 1000) / (EXPECT[u.steps[i]] || 30));
+      var pct = Math.min(99, ((i + within * 0.92) / n) * 100);
+      if (done) pct = 100;
+      $('u-fill').style.width = pct.toFixed(1) + '%';
+      $('u-bar').setAttribute('aria-valuenow', String(Math.round(pct)));
+      if (!upd.failed) {
+        var secs = Math.floor((Date.now() - startedAt) / 1000);
+        text($('u-time'), Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'));
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
   function poll() {
     invoke('desk_loading_state').then(function (s) {
-      if (s.go) { location.replace(s.go); return; }
-      var key = (s.error || '') + '|' + (s.message || '');
+      if (s.go) {
+        if (upd) { done = true; upd.u.current = upd.u.steps.length; renderUpdate(upd.u, null); setTimeout(function () { location.replace(s.go); }, 500); }
+        else location.replace(s.go);
+        return;
+      }
+      var key = JSON.stringify([s.error, s.message, s.update]);
       if (key !== shown) {
         shown = key;
-        var main = document.getElementById('main');
-        if (s.error) {
-          main.className = 'error';
-          document.getElementById('title').textContent = "Steam Trend Desk couldn't start";
-          document.getElementById('msg').textContent = s.error;
-          var logs = document.getElementById('logs');
-          logs.hidden = false;
-          logs.textContent = 'Close the window and open the app again to retry. Logs: ';
-          var c = document.createElement('code'); c.textContent = s.logs || ''; logs.appendChild(c);
+        if (s.update) {
+          renderUpdate(s.update, s.error);
         } else {
-          main.className = '';
-          document.getElementById('title').textContent = 'Steam Trend Desk';
-          document.getElementById('msg').textContent = s.message || 'Starting…';
-          document.getElementById('logs').hidden = true;
+          upd = null;
+          $('upd').hidden = true;
+          $('close').hidden = false;
+          $('start').hidden = false;
+          var start = $('start');
+          if (s.error) {
+            start.className = 'start error';
+            text($('title'), "Steam Trend Desk couldn't start");
+            text($('msg'), s.error);
+            var logs = $('logs');
+            logs.hidden = false;
+            logs.textContent = 'Close the window and open the app again to retry. Logs: ';
+            var c = document.createElement('code'); c.textContent = s.logs || ''; logs.appendChild(c);
+          } else {
+            start.className = 'start';
+            text($('title'), 'Steam Trend Desk');
+            text($('msg'), s.message || 'Starting…');
+            $('logs').hidden = true;
+          }
         }
       }
       setTimeout(poll, 300);

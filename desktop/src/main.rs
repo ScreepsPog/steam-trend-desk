@@ -12,7 +12,7 @@ mod server;
 mod updater;
 mod util;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::process::Child;
@@ -94,10 +94,44 @@ struct Loading {
     logs: String,
     /// Where the loading page should go next (taken once).
     go: Option<String>,
+    /// Set while an update is being installed: the loading page shows its progress screen.
+    update: Option<UpdateView>,
 }
+
+/// The update screen on the loading page: the steps, which one is running, and what's new.
+#[derive(Clone, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct UpdateView {
+    steps: Vec<String>,
+    current: usize,
+    from: String,
+    to: String,
+    changes: Vec<String>,
+    /// After a failure: whether "Try again" can finish it.
+    retry: bool,
+}
+
+/// An update that's been downloaded (merged) but not finished: .data/update-pending.json. Removed once it's
+/// done; a start that finds it finishes the update first.
+#[derive(Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+struct Pending {
+    reinstall: bool,
+    new_exe: bool,
+    from: String,
+    to: String,
+    changes: Vec<String>,
+}
+
+const STEP_GET: &str = "Downloading the update";
+const STEP_INSTALL: &str = "Installing new components";
+const STEP_BUILD: &str = "Preparing the new version";
+const STEP_RESTART: &str = "Restarting";
 
 struct Shell {
     root: PathBuf,
+    /// This app's exe, as it was started (an update renames the running file aside and puts the new one here).
+    exe: PathBuf,
     server: Mutex<Option<Child>>,
     server_ready: AtomicBool,
     quitting: AtomicBool,
@@ -332,39 +366,133 @@ fn check_soon(app: AppHandle, shell: S) {
     });
 }
 
-/// Opens launcher/apply-update.ps1 in its own console window (for package or app-exe changes, which need
-/// this app closed), leaving .data/update-handoff.json for the next start to check.
-fn open_update_window(shell: &S, s: &UpdateState) -> Result<(), String> {
-    let failed = "Couldn't open the update window. Close the app and double-click \"Update.cmd\" in the app folder instead.";
-    let marker = shell.root.join(".data").join("update-handoff.json");
-    let _ = std::fs::write(&marker, json!({ "at": util::now_iso(), "from": s.head, "to": s.remote }).to_string());
-    #[cfg(windows)]
+fn pending_file(root: &Path) -> PathBuf {
+    root.join(".data").join("update-pending.json")
+}
+
+fn read_pending(root: &Path) -> Option<Pending> {
+    serde_json::from_str(&std::fs::read_to_string(pending_file(root)).ok()?).ok()
+}
+
+/// Shows the update screen (on the loading page) for this update, at its first step.
+fn show_update(app: &AppHandle, shell: &S, p: &Pending, step: &str) {
+    let mut steps = vec![STEP_GET.to_string()];
+    if p.reinstall {
+        steps.push(STEP_INSTALL.into());
+    }
+    steps.push(STEP_BUILD.into());
+    steps.push(STEP_RESTART.into());
+    let current = steps.iter().position(|x| x == step).unwrap_or(0);
+    util::log(&shell.root, &format!("Update: {}", step));
+    let view = UpdateView { steps, current, from: p.from.clone(), to: p.to.clone(), changes: p.changes.clone(), retry: false };
+    *shell.loading.lock().unwrap() = Loading { update: Some(view), ..Default::default() };
+    if let Some(w) = main_window(app) {
+        if !on_loading_page(&w) {
+            let _ = w.navigate(loading_url());
+        }
+        let _ = w.show();
+    }
+}
+
+fn set_step(shell: &S, step: &str) {
+    util::log(&shell.root, &format!("Update: {}", step));
+    let mut l = shell.loading.lock().unwrap();
+    l.error = None;
+    if let Some(u) = l.update.as_mut() {
+        u.retry = false;
+        if let Some(i) = u.steps.iter().position(|x| x == step) {
+            u.current = i;
+        }
+    }
+}
+
+fn update_failed(shell: &S, message: &str, retry: bool) -> Value {
+    util::log(&shell.root, &format!("Update failed: {}", message));
     {
-        use std::os::windows::process::CommandExt;
-        let script = shell.root.join("launcher").join("apply-update.ps1");
-        let r = std::process::Command::new("powershell.exe")
-            .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
-            .arg(&script)
-            .args(["-WaitPid", &std::process::id().to_string()])
-            .current_dir(&shell.root)
-            .creation_flags(util::CREATE_NEW_CONSOLE)
-            .spawn();
-        match r {
-            Ok(_) => {
-                util::log(&shell.root, "Update window opened");
-                Ok(())
-            }
-            Err(e) => {
-                let _ = std::fs::remove_file(&marker);
-                Err(format!("{} ({})", failed, e))
+        let mut l = shell.loading.lock().unwrap();
+        l.error = Some(message.into());
+        l.logs = util::logs_dir(&shell.root).to_string_lossy().into();
+        if let Some(u) = l.update.as_mut() {
+            u.retry = retry;
+        }
+    }
+    shell.busy.store(false, Ordering::SeqCst);
+    json!({ "ok": false, "message": message })
+}
+
+/// The app's own files in desktop/bin that this update replaces are renamed to "<name>.old" first: Windows
+/// won't overwrite a running exe (or a loaded DLL) but lets it be renamed. Returns them (to put back on failure).
+fn park_bin(root: &Path, files: &[String]) -> Vec<(PathBuf, PathBuf)> {
+    let mut parked = vec![];
+    for f in files.iter().filter(|f| f.starts_with("desktop/bin/")) {
+        let path = root.join(f);
+        if !path.exists() {
+            continue;
+        }
+        let old = PathBuf::from(format!("{}.old", path.to_string_lossy()));
+        let _ = std::fs::remove_file(&old);
+        if std::fs::rename(&path, &old).is_ok() {
+            parked.push((path, old));
+        }
+    }
+    parked
+}
+
+/// Removes "*.old" files an earlier update left in desktop/bin (they were in use until that app closed).
+fn clean_parked(root: &Path) {
+    if let Ok(entries) = std::fs::read_dir(root.join("desktop").join("bin")) {
+        for e in entries.flatten() {
+            if e.file_name().to_string_lossy().ends_with(".old") {
+                let _ = std::fs::remove_file(e.path());
             }
         }
     }
-    #[cfg(not(windows))]
-    {
-        let _ = std::fs::remove_file(&marker);
-        Err(failed.into())
+}
+
+/// The rest of an update once it's merged: packages (when they changed), the build, the "Updated" record,
+/// then a restart: the new exe when the app itself changed, else just the server. Failures stay on the
+/// update screen with "Try again" (the pending file keeps what's left to do).
+fn finish_update(app: &AppHandle, shell: &S, p: Pending, resumed: bool) -> Value {
+    let root = &shell.root;
+    shell.busy.store(true, Ordering::SeqCst);
+    if p.reinstall || !server::next_bin(root).exists() {
+        set_step(shell, STEP_INSTALL);
+        if let Err(e) = updater::npm_ci(root) {
+            util::log(root, &format!("npm ci: {}", e));
+            return update_failed(shell, "Installing the new components didn't finish. Check your internet connection and try again.", true);
+        }
     }
+    set_step(shell, STEP_BUILD);
+    if let Err(e) = server::build(root) {
+        return update_failed(shell, &e, true);
+    }
+    let now = util::now_iso();
+    updater::save_record(root, json!({ "checkedAt": now, "status": "updated", "message": format!("Updated to {}.", p.to), "head": p.to, "updatedAt": now, "changes": p.changes }));
+    let _ = std::fs::remove_file(pending_file(root));
+    set_step(shell, STEP_RESTART);
+    util::log(root, &format!("Updated to {}", p.to));
+    if p.new_exe && !resumed {
+        // Start the new version (it waits for this one to close), then close.
+        match std::process::Command::new(&shell.exe).args(["--after-update", &std::process::id().to_string()]).current_dir(root).spawn() {
+            Ok(_) => {
+                quit(app, shell);
+                return json!({ "ok": true });
+            }
+            Err(e) => util::log(root, &format!("Couldn't start the new version ({}); it opens next time", e)),
+        }
+    }
+    match server::start(root) {
+        Ok(child) => {
+            *shell.server.lock().unwrap() = child;
+            shell.server_ready.store(true, Ordering::SeqCst);
+        }
+        Err(e) => return update_failed(shell, &e, false),
+    }
+    shell.busy.store(false, Ordering::SeqCst);
+    shell.loading.lock().unwrap().update = None;
+    open_app(app, shell, "/");
+    check_soon(app.clone(), shell.clone());
+    json!({ "ok": true })
 }
 
 /// At launch: an update handed to the console window that never finished gets a failure banner instead of
@@ -426,54 +554,35 @@ fn apply_update(app: &AppHandle, shell: &S, when_free: bool) -> Value {
     }
     util::log(&shell.root, &format!("Applying update {} -> {}", s.head, s.remote));
 
-    if s.needs_reinstall {
-        // npm can't replace files in use, and this exe can't replace itself: finish with the app closed.
-        return match open_update_window(shell, &s) {
-            Ok(()) => {
-                quit(app, shell);
-                json!({ "ok": true })
-            }
-            Err(m) => json!({ "ok": false, "message": m }),
-        };
-    }
-
+    // Everything happens here, behind the update screen: no console window.
+    let files = updater::incoming_files(&shell.root);
+    let p = Pending {
+        reinstall: files.iter().any(|f| f == "package.json" || f == "package-lock.json"),
+        new_exe: files.iter().any(|f| f.starts_with("desktop/bin/")),
+        from: s.head.clone(),
+        to: s.remote.clone(),
+        changes: s.changes.iter().map(|c| c.subject.clone()).collect(),
+    };
     shell.busy.store(true, Ordering::SeqCst);
-    show_loading(app, shell, "Updating Steam Trend Desk…");
+    show_update(app, shell, &p, STEP_GET);
     stop_server(shell);
-    let changes: Vec<String> = s.changes.iter().map(|c| c.subject.clone()).collect();
-    let pulled = updater::pull(&shell.root);
-    let restart = |shell: &S| -> Result<(), String> {
-        let child = server::start(&shell.root)?;
-        *shell.server.lock().unwrap() = child;
-        shell.server_ready.store(true, Ordering::SeqCst);
-        Ok(())
-    };
-    let (head, _files) = match pulled {
-        Ok(p) => p,
-        Err(m) => {
-            shell.busy.store(false, Ordering::SeqCst);
-            let _ = restart(shell);
-            open_app(app, shell, "/");
-            return json!({ "ok": false, "message": m });
+    let parked = park_bin(&shell.root, &files);
+    if let Err(m) = updater::pull(&shell.root) {
+        for (path, old) in &parked {
+            let _ = std::fs::rename(old, path);
         }
-    };
-    show_loading(app, shell, "Updating the app after recent changes. This takes a minute…");
-    if let Err(m) = server::build(&shell.root) {
+        // Nothing changed: back to the app as it was.
+        let _ = server::start(&shell.root).map(|child| {
+            *shell.server.lock().unwrap() = child;
+            shell.server_ready.store(true, Ordering::SeqCst);
+        });
         shell.busy.store(false, Ordering::SeqCst);
-        show_error(app, shell, &m);
+        shell.loading.lock().unwrap().update = None;
+        open_app(app, shell, "/");
         return json!({ "ok": false, "message": m });
     }
-    let now = util::now_iso();
-    updater::save_record(&shell.root, json!({ "checkedAt": now, "status": "updated", "message": format!("Updated to {}.", head), "head": head, "updatedAt": now, "changes": changes }));
-    if let Err(m) = restart(shell) {
-        shell.busy.store(false, Ordering::SeqCst);
-        show_error(app, shell, &m);
-        return json!({ "ok": false, "message": m });
-    }
-    shell.busy.store(false, Ordering::SeqCst);
-    open_app(app, shell, "/");
-    check_soon(app.clone(), shell.clone());
-    json!({ "ok": true })
+    let _ = std::fs::write(pending_file(&shell.root), serde_json::to_string(&p).unwrap_or_default());
+    finish_update(app, shell, p, false)
 }
 
 // ---- Automatic research ----
@@ -578,6 +687,29 @@ async fn desk_apply_update(app: AppHandle, shell: State<'_, S>, when_free: bool)
     tauri::async_runtime::spawn_blocking(move || apply_update(&app, &shell, when_free)).await.map_err(|e| e.to_string())
 }
 
+/// "Try again" on the update screen.
+#[tauri::command]
+fn desk_retry_update(app: AppHandle, shell: State<'_, S>) {
+    let shell = shell.inner().clone();
+    let Some(p) = read_pending(&shell.root) else { return };
+    if shell.busy.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(move || {
+        finish_update(&app, &shell, p, false);
+    });
+}
+
+/// "Open the logs folder" on the update and error screens.
+#[tauri::command]
+fn desk_open_logs(shell: State<'_, S>) {
+    let dir = util::logs_dir(&shell.root);
+    #[cfg(windows)]
+    let _ = std::process::Command::new("explorer.exe").arg(&dir).spawn();
+    #[cfg(not(windows))]
+    let _ = std::process::Command::new("xdg-open").arg(&dir).spawn();
+}
+
 #[tauri::command]
 fn desk_theme(window: WebviewWindow, mode: String) {
     let (theme, (r, g, b)) = match mode.as_str() {
@@ -621,6 +753,24 @@ fn desk_selftest(app: AppHandle, shell: State<'_, S>, report: Value) {
     }
     util::log(&shell.root, &format!("SELFTEST {}", report));
     let (app, shell) = (app.clone(), shell.inner().clone());
+    // STD_SELFTEST_UPDATE=1: install the update the check finds (the test copy's fake GitHub), instead of quitting.
+    if std::env::var("STD_SELFTEST_UPDATE").is_ok() {
+        std::thread::spawn(move || {
+            for _ in 0..80 {
+                if shell.update.lock().unwrap().status != "checking" {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(250));
+            }
+            if shell.update.lock().unwrap().status == "available" {
+                util::log(&shell.root, "SELFTEST installing the update");
+                apply_update(&app, &shell, false);
+            } else {
+                quit(&app, &shell);
+            }
+        });
+        return;
+    }
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(std::env::var("STD_SELFTEST_HOLD_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(300)));
         quit(&app, &shell);
@@ -628,7 +778,18 @@ fn desk_selftest(app: AppHandle, shell: State<'_, S>, report: Value) {
 }
 
 fn main() {
-    let start_path = link_path(&std::env::args().collect::<Vec<_>>()).unwrap_or_else(|| "/".into());
+    let args: Vec<String> = std::env::args().collect();
+    let start_path = link_path(&args).unwrap_or_else(|| "/".into());
+    // Started by an update: wait for the old version to close (it's still the single instance until then).
+    let after_update = args.iter().position(|a| a == "--after-update").and_then(|i| args.get(i + 1)).and_then(|p| p.parse::<u32>().ok());
+    if let Some(pid) = after_update {
+        for _ in 0..120 {
+            if !util::pid_alive(pid) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
+    }
     tauri::Builder::default()
         // One window at a time; a second launch (or a notification link) focuses it.
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
@@ -652,6 +813,8 @@ fn main() {
             desk_theme,
             desk_window,
             desk_open_external,
+            desk_retry_update,
+            desk_open_logs,
             desk_selftest
         ])
         .setup(move |app| {
@@ -659,15 +822,20 @@ fn main() {
             let root = util::find_root().unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
             let _ = std::fs::create_dir_all(util::logs_dir(&root));
             util::log(&root, &format!("Starting (Rust app {})", env!("CARGO_PKG_VERSION")));
+            clean_parked(&root);
             let shell: S = Arc::new(Shell {
                 root: root.clone(),
+                exe: std::env::current_exe().unwrap_or_default(),
                 server: Mutex::new(None),
                 server_ready: AtomicBool::new(false),
                 quitting: AtomicBool::new(false),
                 busy: AtomicBool::new(false),
                 update: Mutex::new(UpdateState::default()),
                 last_check: Mutex::new(Instant::now()),
-                loading: Mutex::new(Loading { message: "Starting…".into(), ..Default::default() }),
+                loading: Mutex::new(Loading {
+                    message: if after_update.is_some() { "Update installed. Opening Steam Trend Desk…".into() } else { "Starting…".into() },
+                    ..Default::default()
+                }),
             });
             app.manage(shell.clone());
             #[cfg(windows)]
@@ -735,6 +903,13 @@ fn main() {
 
             let (h2, s2) = (handle.clone(), shell.clone());
             std::thread::spawn(move || {
+                // An update that was downloaded but didn't finish (the app was closed on its error screen).
+                if let Some(p) = read_pending(&s2.root) {
+                    util::log(&s2.root, "Finishing an update that didn't finish last time");
+                    show_update(&h2, &s2, &p, STEP_INSTALL);
+                    finish_update(&h2, &s2, p, true);
+                    return;
+                }
                 if let Err(e) = prepare_and_open(&h2, &s2, &start_path) {
                     show_error(&h2, &s2, &e);
                 }
@@ -750,7 +925,10 @@ fn main() {
                 WindowEvent::CloseRequested { api, .. } => {
                     if !shell.quitting.load(Ordering::SeqCst) {
                         api.prevent_close();
-                        close_flow(app.clone(), shell);
+                        // Never in the middle of an update (its screen has no close button meanwhile).
+                        if !shell.busy.load(Ordering::SeqCst) {
+                            close_flow(app.clone(), shell);
+                        }
                     }
                 }
                 WindowEvent::Resized(_) | WindowEvent::Moved(_) => {

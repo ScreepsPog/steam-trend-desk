@@ -12,8 +12,6 @@ use std::os::windows::process::CommandExt;
 
 #[cfg(windows)]
 pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-#[cfg(windows)]
-pub const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
 
 /// The app folder (the git checkout with package.json and app/): STD_ROOT when set (development and
 /// tests), else the nearest folder above the exe that has them. The exe ships in <root>/desktop/bin.

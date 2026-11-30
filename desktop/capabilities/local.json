@@ -10,6 +10,8 @@
     "allow-desk-info",
     "allow-desk-loading-state",
     "allow-desk-window",
-    "allow-desk-theme"
+    "allow-desk-theme",
+    "allow-desk-retry-update",
+    "allow-desk-open-logs"
   ]
 }
