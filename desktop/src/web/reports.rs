@@ -236,11 +236,14 @@ pub struct Store {
     root: PathBuf,
     cache: Mutex<HashMap<String, Arc<Report>>>,
     seed: OnceLock<Option<Arc<Report>>>,
+    /// Whole reports for the report page (scrubbed), the latest few.
+    raw_cache: Mutex<Vec<(String, Arc<Value>)>>,
+    seed_raw: OnceLock<Option<Arc<Value>>>,
 }
 
 impl Store {
     pub fn new(root: &Path) -> Store {
-        Store { root: root.to_path_buf(), cache: Mutex::new(HashMap::new()), seed: OnceLock::new() }
+        Store { root: root.to_path_buf(), cache: Mutex::new(HashMap::new()), seed: OnceLock::new(), raw_cache: Mutex::new(vec![]), seed_raw: OnceLock::new() }
     }
 
     pub fn root(&self) -> &Path {
@@ -278,6 +281,59 @@ impl Store {
     /// Every saved report, newest first, plus the seed (lib/storage.ts listAllReports).
     pub fn list_all(&self) -> Vec<Summary> {
         let mut out: Vec<Summary> = self.ids().into_iter().rev().filter_map(|id| summary_from_id(&id)).collect();
+        if let Some(seed) = self.seed() {
+            out.push(Summary { id: seed.id.clone(), generated_at: seed.generated_at.clone(), origin: seed.origin.clone() });
+        }
+        out
+    }
+
+    /// A whole report as saved, prose scrubbed (lib/storage.ts getReport), for the report page.
+    pub fn raw(&self, id: &str) -> Option<Arc<Value>> {
+        let seed = self
+            .seed_raw
+            .get_or_init(|| {
+                let text = std::fs::read_to_string(self.root.join("data").join("seed-report.json")).ok()?;
+                Some(Arc::new(super::text::scrub_value(&serde_json::from_str(&text).ok()?)))
+            })
+            .clone();
+        if let Some(seed) = seed {
+            if seed["id"].as_str() == Some(id) {
+                return Some(seed);
+            }
+        }
+        if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+            return None;
+        }
+        if let Some((_, v)) = self.raw_cache.lock().unwrap().iter().find(|(k, _)| k == id) {
+            return Some(v.clone());
+        }
+        let text = std::fs::read_to_string(self.root.join(".data").join("reports").join(format!("{}.json", id))).ok()?;
+        let v: Value = serde_json::from_str(&text).ok()?;
+        if !v.is_object() {
+            return None;
+        }
+        let v = Arc::new(super::text::scrub_value(&v));
+        let mut cache = self.raw_cache.lock().unwrap();
+        cache.insert(0, (id.to_string(), v.clone()));
+        cache.truncate(6);
+        Some(v)
+    }
+
+    /// The newest readable whole report, else the seed (lib/storage.ts getLatestReport).
+    pub fn latest_raw(&self) -> Option<Arc<Value>> {
+        for id in self.ids().into_iter().rev() {
+            if let Some(r) = self.raw(&id) {
+                return Some(r);
+            }
+        }
+        let seed = self.seed()?;
+        self.raw(&seed.id)
+    }
+
+    /// The newest `n` saved reports plus the seed (lib/storage.ts listReports: the history picker).
+    pub fn list_recent(&self, n: usize) -> Vec<Summary> {
+        let ids = self.ids();
+        let mut out: Vec<Summary> = ids.into_iter().rev().take(n).filter_map(|id| summary_from_id(&id)).collect();
         if let Some(seed) = self.seed() {
             out.push(Summary { id: seed.id.clone(), generated_at: seed.generated_at.clone(), origin: seed.origin.clone() });
         }

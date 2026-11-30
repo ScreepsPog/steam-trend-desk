@@ -326,16 +326,22 @@ pub fn watchlist(root: &std::path::Path) -> Vec<Value> {
     std::fs::read_to_string(root.join(".data").join("watchlist.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|v| v.as_array().cloned()).unwrap_or_default()
 }
 
-/// What only the Next.js server knows (GET /api/desk/state): Claude Code's readiness, the passcode, running jobs.
+/// What only the Next.js server knows (GET /api/desk/state): Claude Code's readiness, the passcode, the report
+/// run's status and running jobs.
 #[allow(dead_code)]
 pub struct DeskState {
     pub claude_ok: bool,
     pub claude_message: Option<String>,
     pub claude_warning: Option<String>,
     pub passcode: bool,
+    /// lib/runner.ts currentStatus: { state, origin, startedAt, finishedAt, error, lastReportId, cancelled }.
+    pub status: Value,
     pub busy_review: bool,
     pub busy_china: bool,
     pub busy_pitch: bool,
+    pub busy_idea: bool,
+    pub busy_plan: bool,
+    pub busy_followups: bool,
 }
 
 pub fn desk_state() -> DeskState {
@@ -344,16 +350,33 @@ pub fn desk_state() -> DeskState {
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or(Value::Null);
     if v.is_null() {
-        return DeskState { claude_ok: false, claude_message: Some("The app's server isn't answering, so research can't start right now. Close and reopen the app.".into()), claude_warning: None, passcode: false, busy_review: false, busy_china: false, busy_pitch: false };
+        return DeskState {
+            claude_ok: false,
+            claude_message: Some("The app's server isn't answering, so research can't start right now. Close and reopen the app.".into()),
+            claude_warning: None,
+            passcode: false,
+            status: json!({ "state": "idle" }),
+            busy_review: false,
+            busy_china: false,
+            busy_pitch: false,
+            busy_idea: false,
+            busy_plan: false,
+            busy_followups: false,
+        };
     }
+    let busy = |k: &str| v["busy"][k] == true;
     DeskState {
         claude_ok: v["claude"]["ok"] == true,
         claude_message: v["claude"]["message"].as_str().map(String::from),
         claude_warning: v["claude"]["warning"].as_str().map(String::from),
         passcode: v["passcodeRequired"] == true,
-        busy_review: v["busy"]["review"] == true,
-        busy_china: v["busy"]["china"] == true,
-        busy_pitch: v["busy"]["pitch"] == true,
+        status: if v["status"].is_object() { v["status"].clone() } else { json!({ "state": "idle" }) },
+        busy_review: busy("review"),
+        busy_china: busy("china"),
+        busy_pitch: busy("pitch"),
+        busy_idea: busy("idea"),
+        busy_plan: busy("plan"),
+        busy_followups: busy("followups"),
     }
 }
 

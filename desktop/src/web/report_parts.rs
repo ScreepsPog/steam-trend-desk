@@ -11,10 +11,10 @@ use std::collections::HashMap;
 use super::art::Art;
 use super::china_data::{ai_level, ai_use_label, AiGroup, AiMeasured, MIN_AI_GAMES};
 use super::dates::{fmt_date, relative};
-use super::measured::fmt_pace;
-use super::parts::host_of;
+use super::measured::{fmt_pace, measured_strip, TagMeasure};
+use super::parts::{host_of, watch_star};
 use super::reports::Verdict;
-use super::text::{fmt_int, js_num, js_round, similar, to_fixed, uri_encode};
+use super::text::{fmt_compact, fmt_int, js_num, js_round, median, similar, to_fixed, uri_encode};
 use super::trends_page::{hl_markup, pill, steamdb_app};
 
 pub fn s<'a>(v: &'a Value, k: &str) -> &'a str {
@@ -68,7 +68,9 @@ fn examples(c: &Value) -> Vec<(String, Option<i64>, String)> {
 }
 
 /// components/CategoryBoard.tsx (filter "all", nothing unfolded: the state it first draws in).
-pub fn category_board(categories: &[Value], sources: &Value, art: &HashMap<i64, Art>, china: &HashMap<String, (f64, usize)>) -> Markup {
+/// `measured`/`watched` are the daily board's (Valve review pace per category, followed names); the China
+/// board passes none and `watchable` false.
+pub fn category_board(categories: &[Value], sources: &Value, art: &HashMap<i64, Art>, china: &HashMap<String, (f64, usize)>, measured: &HashMap<String, Option<TagMeasure>>, watched: &[String], watchable: bool) -> Markup {
     let count = |v: Verdict| categories.iter().filter(|c| verdict(c) == Some(v)).count();
     html! {
         div data-board="" {
@@ -96,6 +98,7 @@ pub fn category_board(categories: &[Value], sources: &Value, art: &HashMap<i64, 
                                 @if let Some((t, label)) = match s(c, "trend") { "rising" => Some(("rising", "▲ Rising")), "steady" => Some(("steady", "■ Steady")), "cooling" => Some(("cooling", "▼ Cooling")), _ => None } {
                                     span class=(format!("trend t-{}", t)) { (label) }
                                 }
+                                @if watchable { (watch_star("category", name, None, watched.iter().any(|w| *w == name.trim().to_lowercase()))) }
                             }
                         }
                         h3 { (name) }
@@ -105,6 +108,8 @@ pub fn category_board(categories: &[Value], sources: &Value, art: &HashMap<i64, 
                             @if !s(c, "price").is_empty() { div { dt { "Price" } dd.num { (s(c, "price")) } } }
                             @if !s(c, "scope").is_empty() { div { dt { "Scope" } dd { (s(c, "scope")) } } }
                         }
+                        @let m = measured.get(name).and_then(|m| m.as_ref());
+                        @if let Some(m) = m { (measured_strip(m, "new-indie median")) }
                         @if let Some((share, n)) = china.get(name) {
                             p.cat-china title=(format!("Median share of reviews written in Simplified Chinese, across {} measured games with these tags", n)) {
                                 a href="/china#measured" {
@@ -114,7 +119,7 @@ pub fn category_board(categories: &[Value], sources: &Value, art: &HashMap<i64, 
                             }
                         }
                         @let flip = s(c, "flipIf");
-                        @if !s(c, "winningHook").is_empty() || !s(c, "risks").is_empty() || !s(c, "engineFit").is_empty() || !flip.is_empty() || !ex.is_empty() {
+                        @if !s(c, "winningHook").is_empty() || !s(c, "risks").is_empty() || !s(c, "engineFit").is_empty() || !flip.is_empty() || !ex.is_empty() || m.map(|m| !m.fastest.is_empty()).unwrap_or(false) {
                             button.cat-toggle type="button" aria-expanded="false" data-more=(if flip.is_empty() { "Hook, risks and examples ▾" } else { "Hook, risks and what would change it ▾" }) {
                                 (if flip.is_empty() { "Hook, risks and examples ▾" } else { "Hook, risks and what would change it ▾" })
                             }
@@ -124,6 +129,18 @@ pub fn category_board(categories: &[Value], sources: &Value, art: &HashMap<i64, 
                             @if !s(c, "risks").is_empty() { p.cat-line { b { "Risks" } " " (s(c, "risks")) } }
                             @if !s(c, "engineFit").is_empty() { p.cat-line { b { "Engine fit" } " " (s(c, "engineFit")) } }
                             @if !flip.is_empty() { p.cat-line.cat-flip { b { "Would change if" } " " (flip) } }
+                            @if let Some(m) = m.filter(|m| !m.fastest.is_empty()) {
+                                p.cat-line {
+                                    b { "Fastest new releases" } " "
+                                    @for (i, (appid, fname, pace, reviews)) in m.fastest.iter().enumerate() {
+                                        span {
+                                            @if i > 0 { " · " }
+                                            a.cm-app href=(sdb_link(fname, Some(*appid))) target="_blank" rel="noreferrer" title=(format!("{} reviews · open on SteamDB", fmt_int(*reviews as i64))) { (fname) }
+                                            " " span.num { (fmt_pace(*pace)) "/day" }
+                                        }
+                                    }
+                                }
+                            }
                             @if !ex.is_empty() {
                                 ul.cat-ex {
                                     @for (n, id, note) in &ex {
@@ -203,13 +220,29 @@ pub fn top_bets(cats: &[Value], art: &HashMap<i64, Art>) -> Markup {
     }
 }
 
-/// components/Glance.tsx Glance, for a report without Steam lists (the China research): the board at a
-/// glance, then `extra`.
-pub fn glance(cats: &[Value], extra: Option<Markup>) -> Markup {
+/// components/Glance.tsx Glance: the board at a glance, the tags new indie hits share (`new_indie`: the
+/// report's marketSnapshot.newIndie; none for the China research), then `extra`.
+pub fn glance(cats: &[Value], new_indie: &[Value], extra: Option<Markup>) -> Markup {
     let total = cats.iter().filter(|c| verdict(c).is_some()).count();
     let counts: Vec<(Verdict, usize)> = Verdict::ALL.iter().map(|v| (*v, cats.iter().filter(|c| verdict(c) == Some(*v)).count())).collect();
+    // Tag → games, in first-seen order (a stable sort keeps ties in that order, as in JavaScript).
+    let mut tag_games: Vec<(String, Vec<String>)> = vec![];
+    for h in new_indie {
+        for t in arr(&h["tags"]).iter().filter_map(|t| t.as_str()) {
+            if t == "Indie" {
+                continue;
+            }
+            match tag_games.iter_mut().find(|(k, _)| k == t) {
+                Some(e) => e.1.push(s(h, "name").to_string()),
+                None => tag_games.push((t.to_string(), vec![s(h, "name").to_string()])),
+            }
+        }
+    }
+    tag_games.sort_by(|a, b| b.1.len().cmp(&a.1.len()));
+    tag_games.truncate(6);
+    let max_tag = tag_games.first().map(|t| t.1.len()).unwrap_or(1).max(1);
     html! {
-        @if total > 0 || extra.is_some() {
+        @if total > 0 || !tag_games.is_empty() || extra.is_some() {
             div.glance {
                 @if total > 0 {
                     div.glance-block {
@@ -226,7 +259,70 @@ pub fn glance(cats: &[Value], extra: Option<Markup>) -> Markup {
                         }
                     }
                 }
+                @if !tag_games.is_empty() {
+                    div.glance-block {
+                        h3.glance-h { "What new indie hits have in common" }
+                        p.glance-sub { (format!("Tags on {} popular indie releases from the last 90 days (Steam store)", new_indie.len())) }
+                        ul.tagbars {
+                            @for (tag, games) in &tag_games {
+                                li title=(games.join(", ")) {
+                                    span.tagbar-name { (tag) }
+                                    span.tagbar-track { span style=(format!("width:{}%", js_num(games.len() as f64 / max_tag as f64 * 100.0))) {} }
+                                    span.tagbar-val.num { (games.len()) }
+                                }
+                            }
+                        }
+                    }
+                }
                 @if let Some(x) = extra { (x) }
+            }
+        }
+    }
+}
+
+fn price_value(p: &str) -> f64 {
+    let m: String = p.chars().skip_while(|c| !(c.is_ascii_digit() || *c == '.' || *c == ',')).take_while(|c| c.is_ascii_digit() || *c == '.' || *c == ',').collect();
+    m.replace(',', "").parse::<f64>().unwrap_or(f64::NAN)
+}
+
+/// components/Glance.tsx GlanceTiles: hit rate, best genre odds, what new indie hits sell at, momentum.
+pub fn glance_tiles(report: &Value) -> Markup {
+    let cats = arr(&report["categories"]);
+    let rates = &report["genreRates"];
+    let average = rates["average"].as_f64().unwrap_or(0.0);
+    let mut rows = arr(&rates["rows"]);
+    rows.sort_by(|a, b| b["rate"].as_f64().unwrap_or(0.0).partial_cmp(&a["rate"].as_f64().unwrap_or(0.0)).unwrap_or(std::cmp::Ordering::Equal));
+    let hits = arr(&report["marketSnapshot"]["newIndie"]);
+    let prices: Vec<f64> = hits.iter().map(|h| h["price"].as_str().map(price_value).unwrap_or(f64::NAN)).filter(|n| *n > 0.0).collect();
+    let reviews: Vec<f64> = hits.iter().map(|h| h["reviews"].as_f64().unwrap_or(0.0)).filter(|n| *n > 0.0).collect();
+    let mut tiles: Vec<(String, String, String, Option<String>)> = vec![];
+    let basis = rates["basis"].as_str().map(String::from);
+    if average > 0.0 {
+        tiles.push(("Steam-wide hit rate".into(), format!("{}%", js_num(average)), "of releases clear the success bar".into(), basis.clone()));
+    }
+    if let Some(best) = rows.first() {
+        tiles.push(("Best genre odds".into(), format!("{}%", js_num(best["rate"].as_f64().unwrap_or(0.0))), s(best, "genre").to_string(), basis.clone()));
+    }
+    if !prices.is_empty() {
+        let med = median(&prices);
+        tiles.push((
+            "New indie hits sell at".into(),
+            format!("${}", to_fixed(med, if med % 1.0 != 0.0 { 2 } else { 0 })),
+            format!("median of {} paid hits{}", prices.len(), if reviews.is_empty() { String::new() } else { format!(", {} reviews typical", fmt_compact(median(&reviews))) }),
+            Some("Popular indie releases from the last 90 days, from Steam's store at the time of this report".into()),
+        ));
+    }
+    let count = |t: &str| cats.iter().filter(|c| s(c, "trend") == t).count();
+    let (rising, steady, cooling) = (count("rising"), count("steady"), count("cooling"));
+    if rising + steady + cooling > 0 {
+        tiles.push(("Category momentum".into(), format!("{} rising", rising), format!("{} steady · {} cooling", steady, cooling), None));
+    }
+    html! {
+        @if !tiles.is_empty() {
+            div.tiles {
+                @for (label, value, sub, title) in &tiles {
+                    div.tile title=[title.as_deref()] { span.tile-label { (label) } span.tile-value.num { (value) } span.tile-sub { (sub) } }
+                }
             }
         }
     }
@@ -292,8 +388,70 @@ pub fn compare(cur: &[Value], prev: &[Value], prev_at: &str) -> Comparison {
     }
 }
 
-/// components/Changes.tsx with showMarket={false}.
+/// lib/compare.ts marketChanges: what moved on Steam's lists between two daily reports (None when either
+/// predates the saved Steam lists).
+pub struct MarketChanges {
+    pub entered_top: Vec<Value>,
+    pub new_indie_hits: Vec<Value>,
+    /// (app, reviews before, reviews now)
+    pub review_jumps: Vec<(Value, f64, f64)>,
+}
+
+pub fn market_changes(cur: &Value, prev: &Value) -> Option<MarketChanges> {
+    let (a, b) = (&prev["marketSnapshot"], &cur["marketSnapshot"]);
+    let list = |m: &Value, k: &str| arr(&m[k]).into_iter().cloned().collect::<Vec<Value>>();
+    let (a_top, b_top) = (list(a, "topSellers"), list(b, "topSellers"));
+    if !a.is_object() || !b.is_object() || a_top.is_empty() || b_top.is_empty() {
+        return None;
+    }
+    let ids = |apps: &[Value]| apps.iter().filter_map(|x| x["appid"].as_i64()).collect::<std::collections::HashSet<i64>>();
+    let prev_top = ids(&a_top);
+    let prev_indie = ids(&list(a, "newIndie"));
+    let mut before: HashMap<i64, f64> = HashMap::new();
+    for x in a_top.iter().chain(list(a, "newIndie").iter()).chain(list(a, "upcomingIndie").iter()) {
+        if let (Some(id), Some(r)) = (x["appid"].as_i64(), x["reviews"].as_f64().filter(|r| *r != 0.0)) {
+            before.insert(id, r);
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    let mut jumps: Vec<(Value, f64, f64)> = vec![];
+    for x in list(b, "newIndie").iter().chain(b_top.iter()) {
+        let Some(id) = x["appid"].as_i64() else { continue };
+        let (Some(from), Some(to)) = (before.get(&id).copied(), x["reviews"].as_f64().filter(|r| *r != 0.0)) else { continue };
+        if seen.contains(&id) || to <= from {
+            continue;
+        }
+        seen.insert(id);
+        jumps.push((x.clone(), from, to));
+    }
+    jumps.sort_by(|p, q| (q.2 - q.1).partial_cmp(&(p.2 - p.1)).unwrap_or(std::cmp::Ordering::Equal));
+    jumps.truncate(6);
+    Some(MarketChanges {
+        entered_top: b_top.iter().filter(|x| !x["appid"].as_i64().map(|i| prev_top.contains(&i)).unwrap_or(false)).cloned().collect(),
+        new_indie_hits: list(b, "newIndie").into_iter().filter(|x| !x["appid"].as_i64().map(|i| prev_indie.contains(&i)).unwrap_or(false)).collect(),
+        review_jumps: jumps,
+    })
+}
+
+fn app_list(apps: &[Value]) -> Markup {
+    let max = 6;
+    html! {
+        span.applist {
+            @for (i, a) in apps.iter().take(max).enumerate() {
+                span { @if i > 0 { ", " } a href=(steamdb_app(a["appid"].as_i64().unwrap_or(0))) target="_blank" rel="noreferrer" { (s(a, "name")) } }
+            }
+            @if apps.len() > max { span.muted { (format!(" and {} more", apps.len() - max)) } }
+        }
+    }
+}
+
+/// components/Changes.tsx. `market`: None hides the "On Steam" part (showMarket={false}); Some(None) is a
+/// daily report without the saved Steam lists to compare.
 pub fn changes(title: &str, notes: &[String], cmp: Option<&Comparison>, prev_href: Option<&str>, prev_noun: &str) -> Markup {
+    changes_with(title, notes, cmp, prev_href, prev_noun, None)
+}
+
+pub fn changes_with(title: &str, notes: &[String], cmp: Option<&Comparison>, prev_href: Option<&str>, prev_noun: &str, market: Option<Option<&MarketChanges>>) -> Markup {
     html! {
         @if !notes.is_empty() || cmp.is_some() {
             section.changed id="changes" {
@@ -332,6 +490,30 @@ pub fn changes(title: &str, notes: &[String], cmp: Option<&Comparison>, prev_hre
                             }
                             @if !c.dropped.is_empty() {
                                 p.small.muted { b { (if c.renamed { "Last run's board:" } else { "No longer on the board:" }) } " " (c.dropped.join(", ")) }
+                            }
+                            @if let Some(m) = market {
+                                h3.changed-h { "On Steam" }
+                                @match m {
+                                    None => { p.muted.small { "Steam list changes show up once two reports in a row have the saved Steam data (from the next report on)." } }
+                                    Some(m) => {
+                                        @if m.entered_top.is_empty() && m.new_indie_hits.is_empty() && m.review_jumps.is_empty() { p.muted.small { "The weekly top sellers and new indie hits are the same as last time." } }
+                                        @if !m.entered_top.is_empty() { p.small { b { "Entered the weekly top sellers:" } " " (app_list(&m.entered_top)) } }
+                                        @if !m.new_indie_hits.is_empty() { p.small { b { "New among popular indie releases:" } " " (app_list(&m.new_indie_hits)) } }
+                                        @if !m.review_jumps.is_empty() {
+                                            @let max_jump = m.review_jumps.iter().map(|j| j.2 - j.1).fold(f64::MIN, f64::max);
+                                            p.small { b { "Biggest review gains" } " " span.muted { "(a rough sales signal)" } }
+                                            ul.jumps {
+                                                @for (app, from, to) in &m.review_jumps {
+                                                    li title=(format!("{} → {} reviews", fmt_int(*from as i64), fmt_int(*to as i64))) {
+                                                        a href=(steamdb_app(app["appid"].as_i64().unwrap_or(0))) target="_blank" rel="noreferrer" { (s(app, "name")) }
+                                                        span.jump-track { span style=(format!("width:{}%", js_num((to - from) / max_jump * 100.0))) {} }
+                                                        span.num { "+" (fmt_compact(to - from)) }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

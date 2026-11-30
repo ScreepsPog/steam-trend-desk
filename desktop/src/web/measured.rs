@@ -109,6 +109,8 @@ pub struct TagMeasure {
     pub median_positive: Option<f64>,
     pub median_price: Option<f64>,
     pub top_sellers: usize,
+    /// The fastest few, for examples: (appid, name, pace, reviews).
+    pub fastest: Vec<(i64, String, f64, f64)>,
     pub signal: Option<&'static str>,
 }
 
@@ -136,6 +138,11 @@ pub fn measure_tags(pool: &Pool, tags: &[String], tag_source: &'static str) -> T
         median_positive: if positives.is_empty() { None } else { Some(js_round(median(&positives))) },
         median_price: if prices.is_empty() { None } else { Some(median(&prices)) },
         top_sellers: pool.sellers.iter().filter(|a| has(a)).count(),
+        fastest: {
+            let mut g = group.clone();
+            g.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+            g.iter().take(3).map(|x| (x.0.appid, x.0.name.clone(), x.1, x.0.reviews.unwrap_or(0.0))).collect()
+        },
         signal: None,
     }
 }
@@ -148,6 +155,31 @@ fn signal_of(v: Verdict, ratio: f64) -> &'static str {
     } else {
         "in-line"
     }
+}
+
+/// lib/measured.ts getMeasured: each category on the board against the snapshots up to `as_of` (None for a
+/// category with no matched tag, or before there's a pool to compare with).
+pub struct Measured {
+    pub snapshots: usize,
+    pub apps: usize,
+    pub by_category: HashMap<String, Option<TagMeasure>>,
+}
+
+pub fn get_measured(store: &Store, categories: &[(String, Verdict, Option<Vec<String>>)], as_of: i64) -> Measured {
+    let pool = load_pool(store, as_of);
+    let mut by_category = HashMap::new();
+    for (name, verdict, steam_tags) in categories {
+        let named = named_tags(steam_tags, &pool.vocab);
+        let (tags, source) = if named.is_empty() { (match_tags(name, &pool.vocab, 3), "name") } else { (named, "report") };
+        if tags.is_empty() || pool.paced.len() < MIN_APPS {
+            by_category.insert(name.clone(), None);
+            continue;
+        }
+        let mut m = measure_tags(&pool, &tags, source);
+        m.signal = signal_for(m.n, m.ratio, *verdict, pool.paced.len());
+        by_category.insert(name.clone(), Some(m));
+    }
+    Measured { snapshots: pool.snapshots, apps: pool.paced.len(), by_category }
 }
 
 pub fn signal_for(n: usize, ratio: f64, verdict: Verdict, pool_apps: usize) -> Option<&'static str> {
@@ -304,6 +336,6 @@ pub fn measured_comparables(c: &Comparables, verdict: Verdict) -> Markup {
 }
 
 fn clone_measure(m: &TagMeasure) -> TagMeasure {
-    TagMeasure { tags: m.tags.clone(), tag_source: m.tag_source, n: m.n, median_pace: m.median_pace, ratio: m.ratio, median_positive: m.median_positive, median_price: m.median_price, top_sellers: m.top_sellers, signal: m.signal }
+    TagMeasure { tags: m.tags.clone(), tag_source: m.tag_source, n: m.n, median_pace: m.median_pace, ratio: m.ratio, median_positive: m.median_positive, median_price: m.median_price, top_sellers: m.top_sellers, fastest: m.fastest.clone(), signal: m.signal }
 }
 

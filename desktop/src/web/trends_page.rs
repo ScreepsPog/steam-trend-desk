@@ -248,7 +248,7 @@ fn track_record_panel(t: &TrackRecord, range: Range) -> Markup {
 }
 
 /// components/Trends.tsx Spark: one tag's share over the days, as a small SVG.
-fn spark(row: &TagRow, days: &[String]) -> Markup {
+pub fn spark(row: &TagRow, days: &[String]) -> Markup {
     const W: f64 = 180.0;
     const H: f64 = 34.0;
     const PAD: f64 = 5.0;

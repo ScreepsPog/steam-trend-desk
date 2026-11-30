@@ -58,7 +58,7 @@ fn parse_pitch_id(id: &str) -> Option<(String, String)> {
     Some((kind.to_string(), date.to_string()))
 }
 
-fn get_pitch(root: &Path, id: &str) -> Option<Value> {
+pub fn get_pitch(root: &Path, id: &str) -> Option<Value> {
     let (kind, _) = parse_pitch_id(id)?;
     let mut p: Value = serde_json::from_str(&std::fs::read_to_string(root.join(".data").join("pitches").join(format!("{}.json", id))).ok()?).ok()?;
     let stale = if kind == "weekly" { 38 } else { 18 } * 60_000;
@@ -70,7 +70,7 @@ fn get_pitch(root: &Path, id: &str) -> Option<Value> {
 }
 
 /// Newest first.
-fn list_pitches(root: &Path) -> Vec<Value> {
+pub fn list_pitches(root: &Path) -> Vec<Value> {
     let mut files: Vec<String> = std::fs::read_dir(root.join(".data").join("pitches")).map(|rd| rd.flatten().filter_map(|e| e.file_name().to_str().map(String::from)).filter(|f| f.ends_with(".json")).collect()).unwrap_or_default();
     files.sort();
     files.reverse();

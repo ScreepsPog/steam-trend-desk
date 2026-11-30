@@ -51,6 +51,23 @@ pub fn scrub_text(text: &str) -> String {
     sentences(text).into_iter().filter(|s| !is_error_talk(s)).collect::<Vec<_>>().join(" ").trim().to_string()
 }
 
+/// lib/scrub.ts scrubValue: every prose string in a research file (identifiers, names and data kept).
+pub fn scrub_value(v: &serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+    const SKIP: [&str; 15] = ["id", "url", "name", "title", "appid", "generatedAt", "origin", "model", "verdict", "kind", "trend", "tier", "chartSnapshot", "marketSnapshot", "sources"];
+    match v {
+        Value::String(s) => Value::String(scrub_text(s)),
+        Value::Array(a) => Value::Array(
+            a.iter()
+                .map(scrub_value)
+                .filter(|x| x.as_str() != Some("") && !(x.is_object() && x.get("text").map(|t| t.as_str() == Some("")).unwrap_or(false)))
+                .collect(),
+        ),
+        Value::Object(o) => Value::Object(o.iter().map(|(k, x)| (k.clone(), if SKIP.contains(&k.as_str()) { x.clone() } else { scrub_value(x) })).collect()),
+        _ => v.clone(),
+    }
+}
+
 // ---- components/Hl.tsx: emphasise prices, percentages and counts with units ----
 
 /// Text split into plain and emphasised parts (true = emphasised). Rendered as text, never HTML.
@@ -208,6 +225,24 @@ pub fn fmt_int(n: i64) -> String {
     }
 }
 
+/// lib/format.ts fmtCompact: Intl compact notation with at most one decimal ("999.6", "1.2K", "12.3K", "1.5M").
+pub fn fmt_compact(n: f64) -> String {
+    let units = [(1.0, ""), (1e3, "K"), (1e6, "M"), (1e9, "B"), (1e12, "T")];
+    let a = n.abs();
+    let sign = if n < 0.0 { "-" } else { "" };
+    let mut i = units.iter().rposition(|(u, _)| a >= *u).unwrap_or(0);
+    loop {
+        let (u, suffix) = units[i];
+        // Rounded to one decimal, halves away from zero; a rounding up to 1000 moves to the next unit.
+        let r = (a / u * 10.0 + 0.5).floor() / 10.0;
+        if r >= 1000.0 && i + 1 < units.len() {
+            i += 1;
+            continue;
+        }
+        return format!("{}{}{}", sign, js_num(r), suffix);
+    }
+}
+
 /// A JavaScript number as String(n) would print it (whole numbers without ".0").
 pub fn js_num(x: f64) -> String {
     if x.fract() == 0.0 && x.abs() < 1e15 {
@@ -309,6 +344,13 @@ mod tests {
         assert_eq!(form_encode("Roguelite / roguelike deckbuilder"), "Roguelite+%2F+roguelike+deckbuilder");
         assert_eq!(form_decode("Roguelite+%2F+x"), "Roguelite / x");
         assert_eq!(fmt_int(1234567), "1,234,567");
+        assert_eq!(fmt_compact(950.0), "950");
+        assert_eq!(fmt_compact(1234.0), "1.2K");
+        assert_eq!(fmt_compact(12345.0), "12.3K");
+        assert_eq!(fmt_compact(99999.0), "100K");
+        assert_eq!(fmt_compact(999.6), "999.6");
+        assert_eq!(fmt_compact(999_950.0), "1M");
+        assert_eq!(fmt_compact(1_450_000.0), "1.5M");
         assert_eq!(key("Point & Click"), "point & click");
         assert_eq!(key("Souls-like"), "souls like");
     }

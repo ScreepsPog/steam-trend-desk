@@ -47,7 +47,7 @@ fn texts(v: &Value) -> Vec<String> {
 }
 
 /// components/Hl.tsx splitLede: the first sentence (30+ characters) and the rest.
-fn split_lede(text: &str) -> (String, String) {
+pub fn split_lede(text: &str) -> (String, String) {
     let re = fancy_regex::Regex::new(r#"^(.+?[.!?])\s+(?=["'(\[]?[A-Z0-9$])"#).unwrap();
     match re.captures(text).ok().flatten() {
         Some(c) if c.get(1).map(|m| m.as_str().chars().count() >= 30).unwrap_or(false) => {
@@ -317,7 +317,7 @@ pub fn render(store: &Store, query: &str) -> String {
                                 ul.tldr { @for n in arr(&r["numbers"]) { li { b { (s(n, "label")) ":" } " " (hl_markup(&format!("{}. {}", s(n, "value"), s(n, "note")))) } } }
                             }
                         }
-                        (glance(&cats, chinese_tags_block(Some(&m))))
+                        (glance(&cats, &[], chinese_tags_block(Some(&m))))
                     }
                 }
             } @else {
@@ -340,7 +340,7 @@ pub fn render(store: &Store, query: &str) -> String {
                             (format!(" The “China” line on a card is Valve's own number, not the researcher's: the median share of reviews written in Simplified Chinese for measured games carrying the category's Steam tags (shown with {}+ games).", MIN_GAMES))
                         }
                     }
-                    (category_board(&cats, sources, &art, &china_lines))
+                    (category_board(&cats, sources, &art, &china_lines, &HashMap::new(), &[], false))
                 }
             }
             section.panel id="measured" {

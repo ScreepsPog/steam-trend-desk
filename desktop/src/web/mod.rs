@@ -8,14 +8,19 @@ pub mod china_data;
 pub mod china_page;
 pub mod dates;
 pub mod history;
+pub mod idea_page;
 pub mod ideas_page;
+pub mod launch_page;
 pub mod layout;
+pub mod live;
 pub mod measured;
 pub mod monthly_page;
 pub mod parts;
 pub mod period;
 pub mod report_parts;
+pub mod report_page;
 pub mod reports;
+pub mod schedule;
 pub mod text;
 pub mod trends_page;
 pub mod weekly_page;
@@ -97,7 +102,7 @@ fn serve(front: &Front, req: Request, url: &str) {
     let get = matches!(req.method(), Method::Get | Method::Head);
     let no_store = [("Cache-Control", "no-store")];
     match (get, path) {
-        (true, "/trends") | (true, "/monthly") | (true, "/weekly") | (true, "/ideas") | (true, "/china") => {
+        (true, "/") | (true, "/idea") | (true, "/idea/compare") | (true, "/launch") | (true, "/trends") | (true, "/monthly") | (true, "/weekly") | (true, "/ideas") | (true, "/china") => {
             // Next.js's own links ask for a page's data (RSC) or prefetch it; a reply that isn't Next.js data
             // makes the router load the page normally, from here.
             if req.headers().iter().any(|h| h.field.equiv("RSC")) {
@@ -109,6 +114,10 @@ fn serve(front: &Front, req: Request, url: &str) {
                     "/weekly" => weekly_page::render(&front.store, query),
                     "/ideas" => ideas_page::render(&front.store, query),
                     "/china" => china_page::render(&front.store, query),
+                    "/" => report_page::render(&front.store, query),
+                    "/idea" => idea_page::render(&front.store, query),
+                    "/launch" => launch_page::render(&front.store, query),
+                    "/idea/compare" => idea_page::render_compare(&front.store, query),
                     _ => monthly_page::render(&front.store, query),
                 }
             }));

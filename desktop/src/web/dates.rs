@@ -66,6 +66,35 @@ pub fn parse_iso(s: &str) -> Option<i64> {
     Some(days_from_civil(y, mo, d) * DAY_MS + ((h * 60 + mi) * 60 + sec) * 1000 + ms - off)
 }
 
+/// Date.prototype.toISOString: "2026-11-30T19:49:29.123Z".
+pub fn iso(ms: i64) -> String {
+    let (y, m, d) = civil_from_days(ms.div_euclid(DAY_MS));
+    let t = ms.rem_euclid(DAY_MS);
+    format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z", y, m, d, t / 3_600_000, t / 60_000 % 60, t / 1000 % 60, t % 1000)
+}
+
+/// An instant on this PC's own clock and time zone: (year, month, day, hour, minute, day of week with
+/// 0 = Sunday). Outside Windows (tests) it's UTC, as the test machine's zone is UTC.
+pub fn local_parts(ms: i64) -> (i64, i64, i64, i64, i64, i64) {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Foundation::{FILETIME, SYSTEMTIME};
+        use windows_sys::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
+        // FILETIME counts 100 ns steps from 1601-01-01.
+        let ft_val = (ms + 11_644_473_600_000) as u64 * 10_000;
+        let ft = FILETIME { dwLowDateTime: ft_val as u32, dwHighDateTime: (ft_val >> 32) as u32 };
+        let zero = SYSTEMTIME { wYear: 0, wMonth: 0, wDayOfWeek: 0, wDay: 0, wHour: 0, wMinute: 0, wSecond: 0, wMilliseconds: 0 };
+        let (mut utc, mut local) = (zero, zero);
+        let ok = unsafe { FileTimeToSystemTime(&ft, &mut utc) != 0 && SystemTimeToTzSpecificLocalTime(std::ptr::null(), &utc, &mut local) != 0 };
+        if ok {
+            return (local.wYear as i64, local.wMonth as i64, local.wDay as i64, local.wHour as i64, local.wMinute as i64, local.wDayOfWeek as i64);
+        }
+    }
+    let (y, m, d) = civil_from_days(ms.div_euclid(DAY_MS));
+    let t = ms.rem_euclid(DAY_MS);
+    (y, m, d, t / 3_600_000, t / 60_000 % 60, (ms.div_euclid(DAY_MS) + 4).rem_euclid(7))
+}
+
 /// Today on this PC's own clock and time zone (like JavaScript's `new Date().toLocaleDateString("en-CA")` on
 /// the server). Outside Windows (tests) it's the UTC date, as the test machine's zone is UTC.
 pub fn local_today() -> String {
