@@ -1,13 +1,9 @@
-# Older launcher (a browser window in app mode). Forwards to the desktop app when it is installed.
-# What it does otherwise: open the app window right away, start the site behind it.
-# The window shows loading.html until the server answers, then switches to the app.
-# The server stops by itself once the window is closed and no research run is going.
-# -Link is a steamtrenddesk: link from a notification, e.g. steamtrenddesk://open/idea?id=...
+# Opens the desktop app (desktop\bin\Steam Trend Desk.exe). Older shortcuts and notification links
+# (steamtrenddesk://open/<path>, passed as -Link) come through here; the app checks the link itself.
+# The app draws its window with Microsoft's WebView2: without it (or without the app), this says how to fix it.
 param([string]$Link = '')
 . "$PSScriptRoot\common.ps1"
 
-# The desktop app replaces this browser-window launcher once it is installed: hand over (with any link,
-# which the app checks itself) so older shortcuts keep working.
 $desktopExe = Ensure-DesktopLauncher
 if ($desktopExe) {
   # An older shortcut got us here: point the shortcuts at the app itself from now on.
@@ -17,59 +13,11 @@ if ($desktopExe) {
   return
 }
 
-# Only a plain in-app path is accepted from a link; anything else opens the report.
-$startPath = '/'
-if ($Link -match '^steamtrenddesk:(?://open)?(/[A-Za-z0-9/_?=&.%-]*)?/?$' -and $Matches[1]) { $startPath = $Matches[1] }
-
-# One launcher at a time. A second click just brings the open window to the front.
-$mutex = New-Object System.Threading.Mutex($false, 'Local\SteamTrendDeskLauncher')
-try { $owned = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $owned = $true }
-if (-not $owned) {
-  $null = Show-AppWindow
-  return
+if (Test-Path $RustApp) {
+  $why = "Steam Trend Desk needs Microsoft Edge WebView2, which comes with Windows 11 and with Microsoft Edge.`n`nDouble-click Setup.cmd in the app folder: it offers to install it."
+} else {
+  $why = "The app itself (desktop\bin\Steam Trend Desk.exe) is missing from the app folder.`n`nDouble-click Setup.cmd in the app folder to get it back."
 }
-
-$windowOpened = $false
-try {
-  # Open the window first (it switches to the app by itself once the server answers).
-  $browser = Find-AppBrowser
-  if ($browser) {
-    $loading = ([Uri](Join-Path $PSScriptRoot 'loading.html')).AbsoluteUri
-    if ($startPath -ne '/') { $loading += '?to=' + [Uri]::EscapeDataString($startPath) }
-    New-Item -ItemType Directory -Force -Path $ProfileDir | Out-Null
-    Start-Process -FilePath $browser -ArgumentList "--app=$loading", "--user-data-dir=`"$ProfileDir`"",
-      '--window-size=1400,950', '--no-first-run', '--no-default-browser-check'
-    $windowOpened = $true
-  }
-
-  if (-not (Test-ServerUp)) {
-    Ensure-Build -Quiet
-    Start-Server
-  }
-
-  if (-not $browser) {
-    # No Edge/Chrome: open in the default browser and leave the server running.
-    Start-Process $Url
-    return
-  }
-
-  # Opening the app never starts research: the 6 AM task makes the report once it's due (lib/schedule.ts).
-
-  # Wait for the window to open, then until it's closed.
-  for ($i = 0; $i -lt 30 -and -not (Get-AppWindowProcesses); $i++) { Start-Sleep -Seconds 1 }
-  while (Get-AppWindowProcesses) { Start-Sleep -Seconds 2 }
-
-  # The window is gone, so a new click may start a fresh launcher from here on.
-  $mutex.ReleaseMutex(); $owned = $false
-
-  # Let a running research pass finish before shutting down.
-  while (Test-RunActive) { Start-Sleep -Seconds 10 }
-  Stop-IfIdle
-} catch {
-  Write-Log 'launcher' "ERROR: $($_.Exception.Message)"
-  if ($windowOpened) { Close-AppWindow }
-  Add-Type -AssemblyName PresentationFramework
-  [System.Windows.MessageBox]::Show("Steam Trend Desk couldn't start:`n`n$($_.Exception.Message)`n`nLogs: $LogDir", 'Steam Trend Desk') | Out-Null
-} finally {
-  if ($owned) { $mutex.ReleaseMutex() }
-}
+Write-Log 'launcher' $why.Replace("`n", ' ')
+Add-Type -AssemblyName PresentationFramework
+[System.Windows.MessageBox]::Show("$why`n`nApp folder: $Root", 'Steam Trend Desk') | Out-Null

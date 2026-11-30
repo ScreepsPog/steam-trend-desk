@@ -50,7 +50,7 @@ fn arr(v: &Value) -> Vec<&Value> {
 
 // ---- lib/pitch.ts storage ----
 
-fn parse_pitch_id(id: &str) -> Option<(String, String)> {
+pub fn parse_pitch_id(id: &str) -> Option<(String, String)> {
     let (date, kind) = id.split_once('_')?;
     if !matches!(kind, "daily" | "weekly") || dates::parse_iso(date).is_none() || date.len() != 10 || (kind == "weekly" && !is_week_id(date)) {
         return None;

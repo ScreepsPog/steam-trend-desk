@@ -193,8 +193,8 @@ if (-not (Test-WebView2)) {
 }
 $desktopExe = Ensure-DesktopLauncher
 if ($desktopExe) { Write-Host "Desktop app ready: $desktopExe" -ForegroundColor Green }
-elseif (-not (Test-Path $RustApp)) { Write-Host "The desktop app is missing from desktop\bin, so the shortcut uses the older browser window. Run Setup.cmd again once updates are connected." -ForegroundColor Yellow }
-else { Write-Host "WebView2 isn't installed, so the shortcut uses the older browser window. Install it from https://developer.microsoft.com/microsoft-edge/webview2/ and run Setup.cmd again." -ForegroundColor Yellow }
+elseif (-not (Test-Path $RustApp)) { Write-Host "The desktop app is missing from desktop\bin. Run Setup.cmd again once updates are connected." -ForegroundColor Yellow }
+else { Write-Host "WebView2 isn't installed, so the app can't open yet. Install it from https://developer.microsoft.com/microsoft-edge/webview2/ and run Setup.cmd again." -ForegroundColor Yellow }
 
 # 6. Desktop + Start menu shortcuts --------------------------------------------
 Step 'Creating shortcuts'

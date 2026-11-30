@@ -3,6 +3,7 @@
 //! server, which now listens privately on 127.0.0.1:3778. As more pages move here, Node.js is needed for
 //! less, until only research runs use it.
 
+pub mod api;
 pub mod art;
 pub mod china_data;
 pub mod china_page;
@@ -28,6 +29,7 @@ pub mod weekly_page;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
+use std::io::Read;
 use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
 
 use crate::server::BACKEND;
@@ -97,8 +99,58 @@ fn handle(front: &Front, req: Request) {
     }
 }
 
+fn reply(req: Request, r: api::Reply) {
+    respond(req, r.status, "application/json", r.body.to_string().into_bytes(), &[("Cache-Control", "no-store")]);
+}
+
+fn body_json(req: &mut Request) -> serde_json::Value {
+    let mut body = String::new();
+    let _ = req.as_reader().take(1_000_000).read_to_string(&mut body);
+    serde_json::from_str(&body).unwrap_or(serde_json::Value::Null)
+}
+
+/// The app's own API (api.rs); None when the request is for the research server.
+fn api(front: &Front, req: Request, method: &str, path: &str, query: &str) -> Option<Request> {
+    let root = &front.root;
+    let mut req = req;
+    match (method, path) {
+        ("GET", "/api/report") => reply(req, api::report(&front.store, query)),
+        ("GET", "/api/watchlist") => reply(req, api::watchlist(root, "GET", &serde_json::Value::Null)),
+        ("POST", "/api/watchlist") | ("DELETE", "/api/watchlist") => {
+            let body = body_json(&mut req);
+            reply(req, api::watchlist(root, method, &body))
+        }
+        ("PATCH", "/api/ideas") => {
+            let body = body_json(&mut req);
+            reply(req, api::pitch_feedback(root, &body))
+        }
+        ("PATCH", "/api/idea") => {
+            let body = body_json(&mut req);
+            reply(req, api::rename_idea(root, &body))
+        }
+        ("PATCH", "/api/launch") => {
+            let body = body_json(&mut req);
+            reply(req, api::patch_plan(root, &body))
+        }
+        // Status polls: from the saved files while the research server is stopped (nothing can be running).
+        ("GET", "/api/research/status") if !crate::backend::up() => {
+            let state = parts::desk_state();
+            reply(req, api::research_status(&front.store, text::query_get(query, "light").as_deref() == Some("1"), &state))
+        }
+        ("GET", "/api/idea") | ("GET", "/api/launch") | ("GET", "/api/weekly") | ("GET", "/api/china") | ("GET", "/api/ideas") if !crate::backend::up() => match api::idle_get(&front.store, path, query) {
+            Some(r) => reply(req, r),
+            None => return Some(req),
+        },
+        ("POST", "/api/cancel") if !crate::backend::up() => reply(req, api::Reply { status: 200, body: serde_json::json!({ "ok": true, "stopped": false }) }),
+        _ => return Some(req),
+    }
+    None
+}
+
 fn serve(front: &Front, req: Request, url: &str) {
     let (path, query) = url.split_once('?').unwrap_or((url, ""));
+    let method = req.method().as_str().to_ascii_uppercase();
+    let Some(req) = api(front, req, &method, path, query) else { return };
     let get = matches!(req.method(), Method::Get | Method::Head);
     let no_store = [("Cache-Control", "no-store")];
     match (get, path) {
@@ -161,8 +213,22 @@ fn hop(name: &str) -> bool {
     matches!(name.to_ascii_lowercase().as_str(), "connection" | "keep-alive" | "transfer-encoding" | "upgrade" | "host" | "content-length" | "proxy-connection" | "te" | "trailer")
 }
 
-/// Passes a request through to the Next.js server unchanged (method, headers, body) and streams its answer back.
+/// Passes a request through to the research server (Next.js) unchanged (method, headers, body) and streams
+/// its answer back. The server is started first when it isn't running; status polls don't count as use
+/// (they're answered here while it's stopped), everything else keeps it up until it's done.
 fn proxy(front: &Front, mut req: Request) {
+    let url = req.url().to_string();
+    let (p, q) = url.split_once('?').unwrap_or((&url, ""));
+    let poll = req.method() == &Method::Get && matches!(p, "/api/research/status" | "/api/idea" | "/api/launch" | "/api/weekly" | "/api/china" | "/api/ideas") && text::query_get(q, "run").is_none();
+    let _use = if poll {
+        None
+    } else {
+        if let Err(e) = crate::backend::ensure() {
+            util::log(&front.root, &format!("Research server: {}", e));
+            return respond(req, 503, "application/json", serde_json::json!({ "error": e }).to_string().into_bytes(), &[("Cache-Control", "no-store")]);
+        }
+        Some(crate::backend::inflight())
+    };
     let target = format!("{}{}", BACKEND, req.url());
     let mut out = front.proxy.request(req.method().as_str(), &target);
     for h in req.headers() {

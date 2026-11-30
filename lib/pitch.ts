@@ -121,22 +121,6 @@ export async function listPitches(kind?: PitchKind, limit = 120): Promise<Pitch[
   return all.filter((p): p is Pitch => p !== null);
 }
 
-const WHY_MAX = 300;
-
-/** Saves 👍/👎 (or clears it with null) and an optional reason for one idea. No Claude call. */
-export async function setFeedback(id: string, index: number, reaction: Reaction | null, why?: string): Promise<Pitch | null> {
-  const p = await getPitch(id);
-  if (!p || p.state !== "done" || !p.result || !Number.isInteger(index) || index < 0 || index >= p.result.ideas.length) return null;
-  const feedback = { ...(p.feedback ?? {}) };
-  if (reaction) {
-    const reason = typeof why === "string" ? why.replace(/\s+/g, " ").trim().slice(0, WHY_MAX) : "";
-    feedback[index] = { reaction, ...(reason ? { why: reason } : {}), at: new Date().toISOString() };
-  } else delete feedback[index];
-  const next = { ...p, feedback };
-  await save(next);
-  return next;
-}
-
 // ---- One run at a time (claimed synchronously) ----
 let busy = false;
 export const pitchBusy = () => busy;

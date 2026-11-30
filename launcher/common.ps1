@@ -3,14 +3,12 @@
 
 $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-# The Next.js server, private to this PC. The desktop app shows its own server on 3777 (desktop/src/web),
-# which draws some pages itself and passes the rest through to this one.
+# The research server (Next.js), private to this PC. The desktop app draws every page itself on 3777
+# (desktop/src/web) and starts this one only for research; these scripts use it directly.
 $Port = 3778
 $Url = "http://127.0.0.1:$Port"
 $DataDir = Join-Path $Root '.data'
 $LogDir = Join-Path $DataDir 'logs'
-# The app window gets its own browser profile so we can tell when it is closed.
-$ProfileDir = Join-Path $env:LOCALAPPDATA 'SteamTrendDesk\window-profile'
 New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
 
 function Write-Log([string]$Name, [string]$Message) {
@@ -48,7 +46,7 @@ function Test-BuildStale {
   $buildId = Join-Path $Root '.next\BUILD_ID'
   if (-not (Test-Path $buildId)) { return $true }
   $built = (Get-Item $buildId).LastWriteTimeUtc
-  $paths = 'app', 'components', 'lib', 'data', 'package.json', 'next.config.ts', 'tsconfig.json' |
+  $paths = 'app', 'lib', 'data', 'package.json', 'next.config.ts', 'tsconfig.json' |
     ForEach-Object { Join-Path $Root $_ } | Where-Object { Test-Path $_ }
   $newest = Get-ChildItem -Path $paths -Recurse -File -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
@@ -100,37 +98,17 @@ function Test-WebView2 {
 }
 
 # Returns the desktop app's exe, or $null when it can't run here (no exe, or no WebView2): the shortcuts
-# then use the older browser-window launcher.
+# then open open-app.ps1, which says how to fix it.
 function Ensure-DesktopLauncher {
   if ((Test-Path $RustApp) -and (Test-WebView2)) { return $RustApp }
   return $null
 }
 
-# Windows of this app: the desktop app, or the older browser window (its own Edge/Chrome profile).
+# The desktop app's own process (not its WebView2 helpers), when it's open.
 function Get-AppWindowProcesses {
-  $needle = $ProfileDir.ToLower()
   $rootNeedle = $Root.ToLower()
-  Get-CimInstance Win32_Process -Filter "Name='msedge.exe' OR Name='chrome.exe' OR Name='$LauncherName'" -ErrorAction SilentlyContinue |
-    Where-Object {
-      $desk = ($_.Name -eq $LauncherName)
-      $_.CommandLine -and (
-        (-not $desk -and $_.CommandLine.ToLower().Contains($needle)) -or
-        ($desk -and $_.CommandLine.ToLower().Contains($rootNeedle) -and $_.CommandLine -notmatch '--type=')
-      )
-    }
-}
-
-# Brings an already-open app window to the front. Returns $false if there isn't one.
-function Show-AppWindow {
-  $shell = New-Object -ComObject WScript.Shell
-  foreach ($p in (Get-AppWindowProcesses | Where-Object { $_.CommandLine -notmatch '--type=' })) {
-    if ($shell.AppActivate([int]$p.ProcessId)) { return $true }
-  }
-  return $false
-}
-
-function Close-AppWindow {
-  Get-AppWindowProcesses | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  Get-CimInstance Win32_Process -Filter "Name='$LauncherName'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -and $_.CommandLine.ToLower().Contains($rootNeedle) -and $_.CommandLine -notmatch '--type=' }
 }
 
 function Test-RunActive {
@@ -141,7 +119,8 @@ function Test-RunActive {
   } catch { return $false }
 }
 
-# Stops the server only when no app window is open and no research run is in progress.
+# Stops the server only when the desktop app isn't open (it stops the server itself once research is done)
+# and no research run is in progress.
 function Stop-IfIdle {
   if (Get-AppWindowProcesses) { return }
   if (Test-RunActive) { return }
@@ -150,22 +129,6 @@ function Stop-IfIdle {
     Write-Log 'launcher' "Stopping idle server (pid $serverPid)"
     & taskkill.exe /PID $serverPid /T /F | Out-Null
   }
-}
-
-function Find-AppBrowser {
-  foreach ($exe in 'msedge.exe', 'chrome.exe') {
-    $key = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\$exe"
-    foreach ($hive in $key, $key.Replace('HKLM:', 'HKCU:')) {
-      $path = (Get-ItemProperty -Path $hive -ErrorAction SilentlyContinue).'(default)'
-      if ($path -and (Test-Path $path)) { return $path }
-    }
-  }
-  foreach ($path in "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
-                    "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
-                    "$env:ProgramFiles\Google\Chrome\Application\chrome.exe") {
-    if (Test-Path $path) { return $path }
-  }
-  return $null
 }
 
 # ---- Updates from GitHub ---------------------------------------------------------
@@ -196,7 +159,7 @@ function Save-UpdateState($State) {
 }
 
 # Desktop and Start-menu shortcuts. With the desktop app they open Steam Trend Desk.exe directly;
-# without it, the older browser-window launcher. Returns the shortcut paths.
+# without it, open-app.ps1 (which says what's missing). Returns the shortcut paths.
 function Set-AppShortcuts([string]$DesktopExe) {
   $shell = New-Object -ComObject WScript.Shell
   $targets = @(

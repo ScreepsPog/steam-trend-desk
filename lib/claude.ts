@@ -1,6 +1,6 @@
 import "server-only";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import fs, { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { getSavedToken, savedTokenInfo } from "./claude-token";
@@ -148,7 +148,18 @@ export async function checkClaude(force = false): Promise<ClaudeReadiness> {
     }
   })();
   cached = { at: Date.now(), value };
+  saveCheck(value);
   return value;
+}
+
+/**
+ * The last result, for the desktop app (desktop/src/web/parts.rs): it draws the pages and shows "Research is
+ * paused" from this while the research server isn't running. Status words only, never the token.
+ */
+function saveCheck(value: ClaudeReadiness) {
+  const file = path.join(process.cwd(), ".data", "claude-check.json");
+  const body = JSON.stringify({ ok: value.ok, message: value.message, warning: value.warning, checkedAt: new Date().toISOString() });
+  fs.promises.mkdir(path.dirname(file), { recursive: true }).then(() => fs.promises.writeFile(file, body, "utf8")).catch(() => {});
 }
 
 interface CliResult {

@@ -1,6 +1,6 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import { checkClaude } from "@/lib/claude";
-import { cleanInput, cleanName, createPlan, getPlan, listPlans, planBusy, renamePlan, runPlan, setDone } from "@/lib/launch";
+import { cleanInput, cleanName, createPlan, getPlan, listPlans, planBusy, runPlan } from "@/lib/launch";
 
 export const dynamic = "force-dynamic";
 
@@ -30,13 +30,4 @@ export async function POST(req: NextRequest) {
   if (!plan) return NextResponse.json({ error: "Another plan is being made. Try again when it finishes." }, { status: 409 });
   after(() => runPlan(plan));
   return NextResponse.json({ id: plan.id }, { status: 202 });
-}
-
-/** PATCH { id, itemId, done } ticks a step; { id, name } renames. No Claude call. */
-export async function PATCH(req: NextRequest) {
-  const body = (await req.json().catch(() => ({}))) as { id?: unknown; itemId?: unknown; done?: unknown; name?: unknown };
-  if (typeof body.id !== "string") return NextResponse.json({ error: "Missing id" }, { status: 400 });
-  const plan =
-    typeof body.itemId === "string" ? await setDone(body.id, body.itemId, body.done === true) : await renamePlan(body.id, cleanName(body.name));
-  return plan ? NextResponse.json({ id: plan.id, done: plan.done ?? [], name: plan.name ?? null }) : NextResponse.json({ error: "Not found" }, { status: 404 });
 }

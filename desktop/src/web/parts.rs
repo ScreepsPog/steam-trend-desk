@@ -345,25 +345,8 @@ pub struct DeskState {
 }
 
 pub fn desk_state() -> DeskState {
-    let v: Value = crate::util::http_get(&format!("{}/api/desk/state", crate::server::BACKEND), None, std::time::Duration::from_secs(40))
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or(Value::Null);
-    if v.is_null() {
-        return DeskState {
-            claude_ok: false,
-            claude_message: Some("The app's server isn't answering, so research can't start right now. Close and reopen the app.".into()),
-            claude_warning: None,
-            passcode: false,
-            status: json!({ "state": "idle" }),
-            busy_review: false,
-            busy_china: false,
-            busy_pitch: false,
-            busy_idea: false,
-            busy_plan: false,
-            busy_followups: false,
-        };
-    }
+    // With the research server stopped, nothing is running; Claude Code's readiness is the server's last check.
+    let Some(v) = crate::backend::server_state() else { return idle_state(crate::backend::root()) };
     let busy = |k: &str| v["busy"][k] == true;
     DeskState {
         claude_ok: v["claude"]["ok"] == true,
@@ -380,7 +363,57 @@ pub fn desk_state() -> DeskState {
     }
 }
 
+/// .data/claude-check.json: the research server's last Claude Code check (lib/claude.ts checkClaude).
+/// A failed one older than RECHECK is checked again in the background (it starts the research server
+/// briefly), so fixing the sign-in shows up without a research click.
+fn idle_state(root: &std::path::Path) -> DeskState {
+    const RECHECK_MS: i64 = 10 * 60_000;
+    let check = std::fs::read_to_string(root.join(".data").join("claude-check.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).unwrap_or(Value::Null);
+    let ok = check["ok"] != false;
+    if !ok && check["checkedAt"].as_str().and_then(dates::parse_iso).map(|t| dates::now_ms() - t > RECHECK_MS).unwrap_or(true) {
+        static RECHECKING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if !RECHECKING.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            std::thread::spawn(|| {
+                if crate::backend::ensure().is_ok() {
+                    let _ = crate::backend::server_state();
+                }
+                RECHECKING.store(false, std::sync::atomic::Ordering::SeqCst);
+            });
+        }
+    }
+    let mut status = std::fs::read_to_string(root.join(".data").join("status.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).filter(|v| v.is_object()).unwrap_or_else(|| json!({ "state": "idle" }));
+    if status["state"] == "running" {
+        status["state"] = json!("failed");
+        status["error"] = json!("The last run stopped without finishing (the server was probably closed mid-run).");
+    }
+    DeskState {
+        claude_ok: ok,
+        claude_message: if ok { None } else { check["message"].as_str().map(String::from) },
+        claude_warning: if ok { check["warning"].as_str().map(String::from) } else { None },
+        passcode: crate::util::read_env(root, "UPDATE_PASSCODE").map(|p| !p.is_empty()).unwrap_or(false),
+        status,
+        busy_review: false,
+        busy_china: false,
+        busy_pitch: false,
+        busy_idea: false,
+        busy_plan: false,
+        busy_followups: false,
+    }
+}
+
 impl DeskState {
+    /// The `claude` part of /api/research/status.
+    pub fn claude_json(&self) -> Value {
+        let mut c = json!({ "ok": self.claude_ok });
+        if let Some(m) = &self.claude_message {
+            c["message"] = json!(m);
+        }
+        if let Some(w) = &self.claude_warning {
+            c["warning"] = json!(w);
+        }
+        c
+    }
+
     /// Why research can't start (None when it can).
     pub fn disabled_reason(&self) -> Option<String> {
         if self.claude_ok { None } else { Some(self.claude_message.clone().unwrap_or_default()) }

@@ -8,6 +8,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod backend;
 mod server;
 mod updater;
 mod util;
@@ -16,7 +17,6 @@ mod web;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
-use std::process::Child;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -133,8 +133,8 @@ struct Shell {
     root: PathBuf,
     /// This app's exe, as it was started (an update renames the running file aside and puts the new one here).
     exe: PathBuf,
-    server: Mutex<Option<Child>>,
-    server_ready: AtomicBool,
+    /// The window shows the app (it has left the loading page).
+    ready: AtomicBool,
     quitting: AtomicBool,
     busy: AtomicBool,
     update: Mutex<UpdateState>,
@@ -282,21 +282,11 @@ fn remember_bounds(root: &Path, w: &WebviewWindow) {
 }
 
 // ---- Server, closing ----
+/// The app draws its pages itself, so it opens at once; the research server (Node.js) starts only when
+/// research needs it (backend.rs).
 fn prepare_and_open(app: &AppHandle, shell: &S, path: &str) -> Result<(), String> {
-    let root = &shell.root;
-    if !server::next_bin(root).exists() {
-        return Err("The app's packages aren't installed. Run Setup.cmd.".into());
-    }
-    if !server::port_open() && server::build_stale(root) {
-        show_loading(app, shell, "Updating the app after recent changes. This takes a minute…");
-        server::build(root)?;
-    }
-    if !shell.server_ready.load(Ordering::SeqCst) {
-        let child = server::start(root)?;
-        *shell.server.lock().unwrap() = child;
-        shell.server_ready.store(true, Ordering::SeqCst);
-    }
-    start_front(root)?;
+    start_front(&shell.root)?;
+    shell.ready.store(true, Ordering::SeqCst);
     open_app(app, shell, path);
     Ok(())
 }
@@ -326,20 +316,14 @@ fn start_front(root: &Path) -> Result<(), String> {
     Err(format!("Another program is using port {}, so the app can't open. Restart the PC, then open the app again.", web::FRONT_PORT))
 }
 
-fn stop_server(shell: &S) {
-    if shell.server_ready.swap(false, Ordering::SeqCst) || shell.server.lock().unwrap().is_some() {
-        let child = shell.server.lock().unwrap().take();
-        server::stop(child);
-    }
-}
-
-fn research_running(shell: &S) -> bool {
-    shell.server_ready.load(Ordering::SeqCst) && server::research_running()
+/// Any research (a report, a follow-up, an idea check, a plan…) is running on the research server.
+fn research_running(_shell: &S) -> bool {
+    backend::busy()
 }
 
 fn quit(app: &AppHandle, shell: &S) {
     shell.quitting.store(true, Ordering::SeqCst);
-    stop_server(shell);
+    backend::stop();
     app.exit(0);
 }
 
@@ -508,13 +492,7 @@ fn finish_update(app: &AppHandle, shell: &S, p: Pending, resumed: bool) -> Value
             Err(e) => util::log(root, &format!("Couldn't start the new version ({}); it opens next time", e)),
         }
     }
-    match server::start(root) {
-        Ok(child) => {
-            *shell.server.lock().unwrap() = child;
-            shell.server_ready.store(true, Ordering::SeqCst);
-        }
-        Err(e) => return update_failed(shell, &e, false),
-    }
+    backend::pause(false);
     shell.busy.store(false, Ordering::SeqCst);
     shell.loading.lock().unwrap().update = None;
     open_app(app, shell, "/");
@@ -592,17 +570,14 @@ fn apply_update(app: &AppHandle, shell: &S, when_free: bool) -> Value {
     };
     shell.busy.store(true, Ordering::SeqCst);
     show_update(app, shell, &p, STEP_GET);
-    stop_server(shell);
+    backend::pause(true);
     let parked = park_bin(&shell.root, &files);
     if let Err(m) = updater::pull(&shell.root) {
         for (path, old) in &parked {
             let _ = std::fs::rename(old, path);
         }
         // Nothing changed: back to the app as it was.
-        let _ = server::start(&shell.root).map(|child| {
-            *shell.server.lock().unwrap() = child;
-            shell.server_ready.store(true, Ordering::SeqCst);
-        });
+        backend::pause(false);
         shell.busy.store(false, Ordering::SeqCst);
         shell.loading.lock().unwrap().update = None;
         open_app(app, shell, "/");
@@ -613,16 +588,11 @@ fn apply_update(app: &AppHandle, shell: &S, when_free: bool) -> Value {
 }
 
 // ---- Automatic research ----
-/// The server's view of runs and the report schedule (lib/schedule.ts), or None when it doesn't answer.
-fn run_status() -> Option<Value> {
-    let body = util::http_get(&format!("{}/api/research/status?light=1", BASE), None, Duration::from_secs(10)).ok()?;
-    serde_json::from_str(&body).ok()
-}
-
 /// Opening the app never starts research. REPORT_GRACE after it opens, and from then on every minute, this
-/// starts the automatic report once it's due (24 hours after the last report started; the server decides,
-/// GET /api/research?ifDue=1), then whatever follows a report (lib/followups.ts). With nothing due it runs
-/// that follow-up catch-up once (each step skips itself when it isn't due).
+/// checks the report schedule itself (web/schedule.rs, lib/schedule.ts: 24 hours after the last report
+/// started) and, once a report is due, starts the research server and the report (GET
+/// /api/research?ifDue=1, which re-checks), then whatever follows a report (lib/followups.ts). With nothing
+/// due it starts the follow-up catch-up once, only when one of them is due (backend::followups_due).
 fn report_schedule(shell: S) {
     let grace = std::env::var("STD_REPORT_GRACE_SECS").ok().and_then(|v| v.parse().ok()).map(Duration::from_secs);
     if std::env::var("STD_SELFTEST").is_ok() && grace.is_none() {
@@ -632,6 +602,7 @@ fn report_schedule(shell: S) {
         util::log(&shell.root, "No CRON_SECRET in .env.local, so automatic research is off. Run Setup.cmd.");
         return;
     };
+    let store = web::reports::Store::new(&shell.root);
     let opened = Instant::now();
     let grace = grace.unwrap_or(REPORT_GRACE);
     let mut followups_checked = false;
@@ -643,16 +614,18 @@ fn report_schedule(shell: S) {
         if shell.quitting.load(Ordering::SeqCst) {
             return;
         }
-        // Not while the server is down or being updated.
-        if Instant::now() < next_try || !shell.server_ready.load(Ordering::SeqCst) || shell.busy.load(Ordering::SeqCst) {
+        // Not while the app is being updated, nor while research is already running.
+        if Instant::now() < next_try || shell.busy.load(Ordering::SeqCst) || backend::busy() {
             continue;
         }
-        let Some(st) = run_status() else { continue };
-        if st["state"] == "running" || st["weekly"] == true {
-            continue;
-        }
-        if st["reportDue"] == true {
+        if web::schedule::get_schedule(&store).due {
             util::log(&shell.root, "The automatic report is due; starting it");
+            if let Err(e) = backend::ensure() {
+                util::log(&shell.root, &format!("Automatic report: {}", e));
+                next_try = Instant::now() + Duration::from_secs(30 * 60);
+                continue;
+            }
+            let _use = backend::inflight();
             let r = call("/api/research?ifDue=1", 26);
             let started = r.as_ref().map(|b| b.contains("reportId")).unwrap_or(false);
             util::log(&shell.root, &format!("Automatic report: {}", short(r)));
@@ -666,8 +639,16 @@ fn report_schedule(shell: S) {
             }
         } else if followups_checked {
             continue;
+        } else if !backend::followups_due(&store) {
+            followups_checked = true;
+            continue;
         }
         followups_checked = true;
+        if let Err(e) = backend::ensure() {
+            util::log(&shell.root, &format!("Follow-ups: {}", e));
+            continue;
+        }
+        let _use = backend::inflight();
         let r = call("/api/weekly?run=1", 60);
         util::log(&shell.root, &format!("Follow-ups: {}", short(r)));
     }
@@ -827,7 +808,7 @@ fn main() {
             let Some(shell) = app.try_state::<S>() else { return };
             match link_path(&argv) {
                 Some(p) if p.contains("desk=update") => emit(app, "open-update", Value::Null),
-                Some(p) if shell.server_ready.load(Ordering::SeqCst) && !shell.busy.load(Ordering::SeqCst) => open_app(app, &shell, &p),
+                Some(p) if shell.ready.load(Ordering::SeqCst) && !shell.busy.load(Ordering::SeqCst) => open_app(app, &shell, &p),
                 _ => {}
             }
         }))
@@ -853,8 +834,7 @@ fn main() {
             let shell: S = Arc::new(Shell {
                 root: root.clone(),
                 exe: std::env::current_exe().unwrap_or_default(),
-                server: Mutex::new(None),
-                server_ready: AtomicBool::new(false),
+                ready: AtomicBool::new(false),
                 quitting: AtomicBool::new(false),
                 busy: AtomicBool::new(false),
                 update: Mutex::new(UpdateState::default()),
@@ -865,6 +845,9 @@ fn main() {
                 }),
             });
             app.manage(shell.clone());
+            backend::init(&root);
+            let s_idle = shell.clone();
+            backend::idle_loop(move || s_idle.quitting.load(Ordering::SeqCst));
             #[cfg(windows)]
             register_protocol(&root);
 

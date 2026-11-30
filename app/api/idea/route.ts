@@ -1,6 +1,6 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import { checkClaude } from "@/lib/claude";
-import { cleanInput, cleanName, createIdea, getIdea, ideaBusy, listIdeas, renameIdea, runIdea } from "@/lib/idea";
+import { cleanInput, cleanName, createIdea, getIdea, ideaBusy, listIdeas, runIdea } from "@/lib/idea";
 
 export const dynamic = "force-dynamic";
 
@@ -30,12 +30,4 @@ export async function POST(req: NextRequest) {
   if (!check) return NextResponse.json({ error: "Another idea is being checked. Try again when it finishes." }, { status: 409 });
   after(() => runIdea(check));
   return NextResponse.json({ id: check.id }, { status: 202 });
-}
-
-/** PATCH { id, name } — name or rename a saved check (an empty name clears it). Costs nothing; no Claude call. */
-export async function PATCH(req: NextRequest) {
-  const body = (await req.json().catch(() => ({}))) as { id?: unknown; name?: unknown };
-  if (typeof body.id !== "string") return NextResponse.json({ error: "Missing id" }, { status: 400 });
-  const check = await renameIdea(body.id, cleanName(body.name));
-  return check ? NextResponse.json({ id: check.id, name: check.name ?? null }) : NextResponse.json({ error: "Not found" }, { status: 404 });
 }

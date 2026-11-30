@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { checkClaude } from "@/lib/claude";
 import { chinaBusy } from "@/lib/china";
 import { followupsBusy } from "@/lib/followups";
@@ -14,10 +14,12 @@ export const dynamic = "force-dynamic";
  * What only this server knows, for the pages the desktop app draws itself (desktop/src/web): whether
  * Claude Code is ready to research on the subscription (checkClaude, cached 30 s), whether starting
  * research needs the passcode, the report run's status, and which research runs are in progress here.
- * Local only; no Claude call beyond the sign-in check.
+ * Local only; no Claude call beyond the sign-in check. `?light=1` skips that check (the desktop app asks
+ * every 30 s whether anything is still running, to stop this server when nothing is).
  */
-export async function GET() {
-  const [claude, status] = await Promise.all([checkClaude(), currentStatus()]);
+export async function GET(req: NextRequest) {
+  const light = req.nextUrl.searchParams.get("light") === "1";
+  const [claude, status] = await Promise.all([light ? null : checkClaude(), currentStatus()]);
   return NextResponse.json({
     claude,
     passcodeRequired: Boolean(process.env.UPDATE_PASSCODE),

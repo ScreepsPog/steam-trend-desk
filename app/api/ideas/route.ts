@@ -1,6 +1,6 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import { checkClaude } from "@/lib/claude";
-import { canWrite, claimPitch, getPitch, parsePitchId, pitchBusy, runPitch, setFeedback, today, type PitchKind } from "@/lib/pitch";
+import { canWrite, claimPitch, getPitch, parsePitchId, pitchBusy, runPitch, today, type PitchKind } from "@/lib/pitch";
 
 export const dynamic = "force-dynamic";
 
@@ -30,14 +30,4 @@ export async function POST(req: NextRequest) {
   if (!claimPitch()) return NextResponse.json({ error: "Ideas are already being written. Try again when they finish." }, { status: 409 });
   after(() => runPitch(kind, date));
   return NextResponse.json({ ok: true, id: `${date}_${kind}` }, { status: 202 });
-}
-
-/** PATCH { id, index, reaction: "up" | "down" | null, why? } — your reaction to one idea. No Claude call. */
-export async function PATCH(req: NextRequest) {
-  const body = (await req.json().catch(() => ({}))) as { id?: unknown; index?: unknown; reaction?: unknown; why?: unknown };
-  const reaction = body.reaction === "up" || body.reaction === "down" ? body.reaction : body.reaction === null ? null : undefined;
-  if (typeof body.id !== "string" || typeof body.index !== "number" || reaction === undefined) return NextResponse.json({ error: "Bad request" }, { status: 400 });
-  const p = await setFeedback(body.id, body.index, reaction, typeof body.why === "string" ? body.why : undefined);
-  if (!p) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  return NextResponse.json({ ok: true, feedback: p.feedback ?? {} });
 }

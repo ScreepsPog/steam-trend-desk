@@ -1,7 +1,8 @@
-//! The app's local Next.js server: built with the system Node.js when the source is newer than the last
-//! build (same rule as launcher/common.ps1 Test-BuildStale), started privately on 127.0.0.1:3778 (or
-//! reused when one is already running, e.g. from the 6 AM task) and stopped when the app closes. The
-//! window talks to the app's own server on 3777 (web/mod.rs), which passes what it doesn't draw itself here.
+//! The research server (Next.js, only API routes now): built with the system Node.js when the source is
+//! newer than the last build (same rule as launcher/common.ps1 Test-BuildStale), started privately on
+//! 127.0.0.1:3778 (or reused when one is already running, e.g. from the 6 AM task). backend.rs decides
+//! when: only while research needs it. The window talks to the app's own server on 3777 (web/mod.rs),
+//! which passes research requests through to this one.
 
 use std::fs::{self, OpenOptions};
 use std::net::{SocketAddr, TcpStream};
@@ -26,9 +27,14 @@ pub fn port_open() -> bool {
     port_in_use(PORT)
 }
 
+/// The newest change under a path. Style sheets don't count: the app reads them itself (web/layout.rs) and
+/// the research server's build doesn't use them.
 fn newest(p: &Path) -> SystemTime {
     let Ok(meta) = fs::metadata(p) else { return SystemTime::UNIX_EPOCH };
     if !meta.is_dir() {
+        if p.extension().map(|e| e == "css").unwrap_or(false) {
+            return SystemTime::UNIX_EPOCH;
+        }
         return meta.modified().unwrap_or(SystemTime::UNIX_EPOCH);
     }
     let mut m = SystemTime::UNIX_EPOCH;
@@ -43,7 +49,7 @@ fn newest(p: &Path) -> SystemTime {
 /// True when the source is newer than the last production build.
 pub fn build_stale(root: &Path) -> bool {
     let Ok(built) = fs::metadata(root.join(".next").join("BUILD_ID")).and_then(|m| m.modified()) else { return true };
-    ["app", "components", "lib", "data", "package.json", "next.config.ts", "tsconfig.json"].iter().any(|p| newest(&root.join(p)) > built)
+    ["app", "lib", "data", "package.json", "next.config.ts", "tsconfig.json"].iter().any(|p| newest(&root.join(p)) > built)
 }
 
 pub fn next_bin(root: &Path) -> std::path::PathBuf {

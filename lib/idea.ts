@@ -127,21 +127,6 @@ export async function listIdeas(limit = 100): Promise<IdeaCheck[]> {
   return all.filter((c): c is IdeaCheck => c !== null);
 }
 
-/** Names (or un-names) a saved check. Returns the updated check, or null if it doesn't exist. */
-export async function renameIdea(id: string, name: string | undefined): Promise<IdeaCheck | null> {
-  if (!validId(id)) return null;
-  let raw: IdeaCheck;
-  try {
-    raw = JSON.parse(await fs.readFile(fileOf(id), "utf8")) as IdeaCheck;
-  } catch {
-    return null;
-  }
-  const next: IdeaCheck = { ...raw, name };
-  if (!name) delete next.name;
-  await save(next);
-  return withStale(next);
-}
-
 // One idea check at a time; claimed synchronously so two clicks can't both start one.
 let busy = false;
 export const ideaBusy = () => busy;

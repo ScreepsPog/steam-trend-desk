@@ -113,27 +113,6 @@ export async function listPlans(limit = 100): Promise<LaunchPlan[]> {
   return all.filter((p): p is LaunchPlan => p !== null);
 }
 
-/** Ticks or unticks a schedule or checklist item. No Claude call. */
-export async function setDone(id: string, itemId: string, done: boolean): Promise<LaunchPlan | null> {
-  const p = await readRaw(id);
-  if (!p || !p.result || !/^[\w-]{1,40}$/.test(itemId)) return null;
-  const set = new Set(p.done ?? []);
-  if (done) set.add(itemId);
-  else set.delete(itemId);
-  const next = { ...p, done: [...set] };
-  await save(next);
-  return withStale(next);
-}
-
-export async function renamePlan(id: string, name: string | undefined): Promise<LaunchPlan | null> {
-  const p = await readRaw(id);
-  if (!p) return null;
-  const next: LaunchPlan = { ...p, name };
-  if (!name) delete next.name;
-  await save(next);
-  return withStale(next);
-}
-
 // One plan at a time; claimed synchronously so two clicks can't both start one.
 let busy = false;
 export const planBusy = () => busy;
