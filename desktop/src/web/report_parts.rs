@@ -1,7 +1,7 @@
-//! The daily report's components, for the Rust pages that reuse them (the China page now, the report page
-//! later): ports of components/CategoryBoard.tsx, Glance.tsx (TopBets and the board at a glance),
-//! Changes.tsx (with lib/compare.ts compareReports), SectionNav.tsx, CopySummary.tsx, Cite.tsx and
-//! AiPanel.tsx. Categories are read straight from the research JSON. ui/desk.js makes the board's filter
+//! The daily report's components, shared by the report page and the China page: ports of
+//! components/CategoryBoard.tsx, Glance.tsx (TopBets, the board at a glance, GlanceTiles), Changes.tsx
+//! (with lib/compare.ts compareReports and its Steam-list changes), SectionNav.tsx, CopySummary.tsx,
+//! Cite.tsx and AiPanel.tsx (the React versions, removed in 4.0). Categories are read straight from the research JSON. ui/desk.js makes the board's filter
 //! and fold-outs, the section bar and the copy button work.
 
 use maud::{html, Markup};

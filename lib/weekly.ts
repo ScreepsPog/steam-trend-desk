@@ -10,7 +10,8 @@ import type { Category, MarketApp, Report, Verdict } from "./types";
  * Monday to Sunday, Pacific time, and use the last report of each day. Compares the week with
  * the one before: category verdicts, measured review pace by tag, the week's breakouts, top-seller
  * and wishlist-chart movement, and tag shares. lib/weekly-review.ts turns this into the Monday review.
- * `comparePeriods()` does the work for any two consecutive periods; lib/monthly.ts uses it for months.
+ * `comparePeriods()` does the work for any two consecutive periods. The desktop app computes the same for its
+ * Weekly and Monthly pages (desktop/src/web/period.rs).
  */
 
 const DAY = 86_400_000;
@@ -120,12 +121,6 @@ async function dailyReports(from: string, to: string) {
 }
 
 /** Weeks that have at least one daily report, newest first. */
-export async function listWeeks(): Promise<string[]> {
-  const weeks = new Set<string>();
-  for (const s of await listAllReports()) if (s.origin !== "seed") weeks.add(weekOf(dayOf(s.generatedAt)));
-  return [...weeks].sort().reverse();
-}
-
 const paceOf = (a: MarketApp, at: number) => (a.reviews ?? 0) / Math.max(MIN_AGE_DAYS, (at - Date.parse(a.released!)) / DAY);
 
 export async function getWeek(week: string): Promise<WeekStats> {

@@ -1,7 +1,8 @@
-// Steam Trend Desk: the script for pages the desktop app draws itself (desktop/src/web). It does what the
-// site's React components do on its own pages: the desktop title bar and its update panel
-// (components/DeskTitleBar.tsx), the theme switch (components/ThemeSwitch.tsx), the two charts on /trends
-// (components/TrendCharts.tsx), the month picker and the follow stars. All text from data is set with
+// Steam Trend Desk: the script for every page the desktop app draws (desktop/src/web). It does what the
+// site's React components did before 4.0: the desktop title bar and its update panel, the theme switch,
+// the charts (drawn at the container's width, with hover), the pickers, follow stars, research buttons,
+// 👍/👎, the category board, the section bar, Copy summary, the report's New report button, Check my
+// idea's form and list, and Launch plan's form, charts and plan board. All text from data is set with
 // textContent, never as HTML.
 (function () {
   "use strict";

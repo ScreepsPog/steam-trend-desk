@@ -1,7 +1,6 @@
-//! The app's own web server, the address the window shows (http://localhost:3777). Pages already moved
-//! to Rust are drawn here (Trends and Monthly so far); everything else is passed through to the Next.js
-//! server, which now listens privately on 127.0.0.1:3778. As more pages move here, Node.js is needed for
-//! less, until only research runs use it.
+//! The app's own web server, the address the window shows (http://localhost:3777). It draws every page
+//! and answers everything that doesn't need Claude Code (api.rs). Research requests are passed through to
+//! the research server (Next.js on 127.0.0.1:3778), which backend.rs starts only while research needs it.
 
 pub mod api;
 pub mod art;
@@ -73,7 +72,7 @@ pub fn start(root: &Path) -> Result<(), String> {
             }
         });
     }
-    util::log(root, &format!("App pages on http://localhost:{} (Next.js behind it on {})", FRONT_PORT, BACKEND));
+    util::log(root, &format!("App pages on http://localhost:{} (research server on {} when needed)", FRONT_PORT, BACKEND));
     Ok(())
 }
 

@@ -1,10 +1,10 @@
-//! Steam Trend Desk as a native desktop app (Tauri: Rust plus Windows' own WebView2, instead of Electron's
-//! bundled Chromium). The window is the app's own, borderless, with the Steam-style title bar and its
-//! min/max/close buttons drawn by the page (components/DeskTitleBar.tsx). The Next.js site still runs as a
-//! local server on port 3777, started here with the system Node.js, so research keeps running through
-//! Claude Code on the owner's subscription. Updates come from the GitHub repo, only when the owner clicks
-//! "Update and restart" (updater.rs). The page talks to this app only through `window.desk`, a small fixed
-//! API defined by BRIDGE below and allowed by capabilities/remote.json.
+//! Steam Trend Desk as a native desktop app (Tauri: Rust plus Windows' own WebView2). The window is the
+//! app's own, borderless, with the Steam-style title bar and its min/max/close buttons drawn by the page
+//! (ui/desk.js). The app draws every page itself (web/, on http://localhost:3777); research runs on the
+//! research server (Next.js on 127.0.0.1:3778, started with the system Node.js only while research needs
+//! it: backend.rs), through Claude Code on the owner's subscription. Updates come from the GitHub repo,
+//! only when the owner clicks "Update and restart" (updater.rs). The page talks to this app only through
+//! `window.desk`, a small fixed API defined by BRIDGE below and allowed by capabilities/remote.json.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 

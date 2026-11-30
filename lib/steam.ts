@@ -7,14 +7,6 @@ import type { LiveCharts, LiveGame } from "./types";
  * so the app reads Steam's API and links to SteamDB instead.)
  */
 
-export const steamdbApp = (appid: number) => `https://steamdb.info/app/${appid}/`;
-export const steamdbCharts = (appid: number) => `https://steamdb.info/app/${appid}/charts/`;
-export const steamdbSearch = (name: string) =>
-  `https://steamdb.info/search/?a=app&q=${encodeURIComponent(name)}`;
-export const steamStore = (appid: number) => `https://store.steampowered.com/app/${appid}/`;
-export const steamCapsule = (appid: number) =>
-  `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${appid}/capsule_sm_120.jpg`;
-
 const API = "https://api.steampowered.com";
 
 function withInput(url: string, input: unknown) {
@@ -84,38 +76,4 @@ export async function getLiveCharts(limit = 25): Promise<LiveCharts> {
       error: err instanceof Error ? err.message : String(err),
     };
   }
-}
-
-const ART_CDN = "https://shared.fastly.steamstatic.com/store_item_assets/";
-
-type AssetItem = { appid?: number; id?: number; assets?: { asset_url_format?: string; small_capsule?: string; header?: string } };
-
-/**
- * Store art for a set of games: { appid: { capsule (231x87), header (460x215) } }.
- * Newer games keep art under hashed paths, so the paths come from Valve's store API
- * rather than being guessed. Cached for a day; returns {} if the API is unreachable.
- */
-export async function getArt(appids: number[]): Promise<Record<number, { capsule?: string; header?: string }>> {
-  const ids = [...new Set(appids.filter((id) => Number.isInteger(id) && id > 0))];
-  const out: Record<number, { capsule?: string; header?: string }> = {};
-  for (let i = 0; i < ids.length; i += 50) {
-    try {
-      const url = withInput(`${API}/IStoreBrowseService/GetItems/v1/`, {
-        ids: ids.slice(i, i + 50).map((appid) => ({ appid })),
-        context: { language: "english", country_code: "US" },
-        data_request: { include_assets: true },
-      });
-      const res = await fetch(url, { next: { revalidate: 86400 }, signal: AbortSignal.timeout(8000) });
-      if (!res.ok) continue;
-      const json = (await res.json()) as { response?: { store_items?: AssetItem[] } };
-      for (const it of json.response?.store_items ?? []) {
-        const id = it.appid ?? it.id;
-        const fmt = it.assets?.asset_url_format;
-        if (!id || !fmt) continue;
-        const file = (name?: string) => (name ? ART_CDN + fmt.replace("${FILENAME}", name) : undefined);
-        out[id] = { capsule: file(it.assets?.small_capsule), header: file(it.assets?.header) };
-      }
-    } catch {}
-  }
-  return out;
 }

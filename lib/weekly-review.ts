@@ -146,17 +146,6 @@ export async function getReview(week: string): Promise<WeeklyReview | null> {
 }
 
 /** The newest finished review (for the events strip on the daily report). */
-export async function latestReview(): Promise<WeeklyReview | null> {
-  try {
-    const files = (await fs.readdir(DIR)).filter((f) => f.endsWith("_weekly.json")).sort().reverse();
-    for (const f of files) {
-      const r = await getReview(f.slice(0, 10));
-      if (r?.state === "done") return r;
-    }
-  } catch {}
-  return null;
-}
-
 /** The most recent finished week (last Monday's week). */
 export const lastCompletedWeek = () => prevWeek(thisWeek());
 

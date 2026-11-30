@@ -9,16 +9,16 @@ Which kinds of PC games should an indie team look at on Steam right now? This ap
 1. Double-click **`Setup.cmd`** once. It:
    - checks for Node.js 20.9+ (and offers to install it with winget),
    - installs Claude Code if needed and signs it in with your Claude account (a browser window opens),
-   - installs packages and builds the site,
+   - installs packages and builds the research server,
    - puts a **Steam Trend Desk** shortcut on your desktop and in the Start menu,
    - schedules the daily research run for 6:00 AM in Task Scheduler.
-2. Double-click the **Steam Trend Desk** shortcut. It opens as a desktop app with its own Steam-style title bar. When you close it, the background server stops by itself once any research run in progress has finished.
+2. Double-click the **Steam Trend Desk** shortcut. It opens as a desktop app with its own Steam-style title bar. The app draws every page itself; Node.js only runs while research is running (it starts when needed and stops about 10 minutes after). When you close the app during a research run, it finishes the run in the background first.
 
 **App updates:** Setup connects the folder to GitHub. While the app is open it checks for new versions every few hours. When there is one, a green **Update available** button appears in the title bar (and Windows shows a notification once). Nothing changes until you click **Update and restart**; it won't update during a research run or if you've edited files in the folder. You can also use **Check for updates** at the bottom of the report. Set `AUTO_UPDATE=0` in `.env.local` to turn checks off.
 
-**Daily updates:** Task Scheduler runs one research pass at 6 AM. If the PC was off, it runs when you next log in. Opening the app also catches up if the report is more than 20 hours old.
+**Daily reports:** a new report is due 24 hours after the last one started, so it keeps its time of day. While the app is open it makes the report itself once it's due (never in the first 10 minutes after opening, so an update can go first); otherwise Task Scheduler's 6 AM run makes it. The report page shows when the next one is due.
 
-**Update now:** the button in the app starts a fresh research pass (about 3–8 minutes) and shows the new report when it's done.
+**New report:** the button in the app starts a fresh research pass (about 3–8 minutes) and shows the new report when it's done.
 
 Logs are in `.data/logs/`. Reports are saved as JSON in `.data/reports/`.
 
@@ -32,7 +32,7 @@ Each run uses part of your plan's usage, shared with Claude and Claude Code (5-h
 
 ## Develop with Claude Code
 
-Open this folder in Claude Code. `CLAUDE.md` describes the architecture and conventions. Use `npm run dev` (http://localhost:3000) while editing. The desktop shortcut rebuilds automatically the next time you open it.
+Open this folder in Claude Code. `CLAUDE.md` describes the architecture and conventions: the pages are drawn by the Rust desktop app (`desktop/`), research runs on a small Next.js API server (`app/api/`, `lib/`). After changing the research code, the app rebuilds it automatically the next time research starts.
 
 ## Settings (`.env.local`)
 
