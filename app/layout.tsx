@@ -23,9 +23,10 @@ export const viewport: Viewport = {
 };
 
 // Applies a saved theme choice before the first paint (see components/ThemeSwitch.tsx).
-// Inside the desktop app (electron/main.cjs adds "SteamTrendDesk/" to the user agent) it also marks <html> with
-// data-desk, so the page leaves room for the title bar from the first frame.
-const THEME_SCRIPT = `try{var t=localStorage.getItem("std:theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}if(/ SteamTrendDesk\\//.test(navigator.userAgent))document.documentElement.dataset.desk="1"`;
+// Inside the desktop app it also marks <html> with data-desk, so the page leaves room for the title bar from the
+// first frame: the Rust app (desktop/) is recognised by its bridge, which runs before the page's own scripts
+// (data-shell="tauri"); the older Electron app adds "SteamTrendDesk/" to the user agent.
+const THEME_SCRIPT = `try{var t=localStorage.getItem("std:theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}if(window.__TAURI_INTERNALS__){document.documentElement.dataset.desk="1";document.documentElement.dataset.shell="tauri"}else if(/ SteamTrendDesk\\//.test(navigator.userAgent))document.documentElement.dataset.desk="1"`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

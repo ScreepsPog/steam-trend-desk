@@ -1,0 +1,20 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "remote",
+  "description": "The app's pages, served by its own local server. Only these bridge calls, nothing else.",
+  "windows": ["main"],
+  "remote": { "urls": ["http://localhost:3777", "http://localhost:3777/*"] },
+  "permissions": [
+    "core:event:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
+    "allow-desk-info",
+    "allow-desk-get-update",
+    "allow-desk-check-update",
+    "allow-desk-apply-update",
+    "allow-desk-theme",
+    "allow-desk-window",
+    "allow-desk-open-external",
+    "allow-desk-selftest"
+  ]
+}

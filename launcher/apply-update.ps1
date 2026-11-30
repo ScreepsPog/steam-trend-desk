@@ -48,15 +48,16 @@ function Invoke-Logged([string]$Exe, [string[]]$StepArgs) {
   return $LASTEXITCODE
 }
 
-# Every process running from the installed Electron (the app window and its helper processes), and
+# Every process running from the installed desktop app (Electron or the Rust app, with helper processes), and
 # node processes running from this folder (the app's server or a build): npm can't replace files they hold open.
 function Get-BlockingProcesses {
   $dist = (Join-Path $Root 'node_modules\electron\dist').ToLower()
+  $rustBin = (Join-Path $Root 'desktop\bin').ToLower()
   $rootLower = $Root.ToLower()
   try {
     @(Get-CimInstance Win32_Process -Filter "Name='electron.exe' OR Name='$LauncherName' OR Name='node.exe'" -ErrorAction Stop |
       Where-Object {
-        ($_.ExecutablePath -and $_.ExecutablePath.ToLower().StartsWith($dist)) -or
+        ($_.ExecutablePath -and ($_.ExecutablePath.ToLower().StartsWith($dist) -or $_.ExecutablePath.ToLower().StartsWith($rustBin))) -or
         ($_.Name -eq 'node.exe' -and $_.CommandLine -and $_.CommandLine.ToLower().Contains($rootLower))
       })
   } catch { @() }

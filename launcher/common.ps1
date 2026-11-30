@@ -83,19 +83,35 @@ function Start-Server {
   throw "The server didn't start. See $LogDir\server.err.log"
 }
 
-# The desktop app (Electron, see electron/main.cjs), installed by npm into node_modules.
+# The desktop app. The Rust app (desktop/, built into desktop\bin and delivered by updates like any file) is
+# preferred; the older Electron app (electron/main.cjs, installed by npm into node_modules) is the fallback
+# for a PC without Microsoft's WebView2 runtime, which the Rust app draws its window with.
 $LauncherName = 'Steam Trend Desk.exe'
+$RustApp = Join-Path $Root 'desktop\bin\Steam Trend Desk.exe'
+
+# WebView2 ships with Windows 11 and comes with Edge on Windows 10.
+function Test-WebView2 {
+  $id = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+  foreach ($k in "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\$id", "HKLM:\SOFTWARE\Microsoft\EdgeUpdate\Clients\$id", "HKCU:\SOFTWARE\Microsoft\EdgeUpdate\Clients\$id") {
+    $pv = (Get-ItemProperty -Path $k -Name pv -ErrorAction SilentlyContinue).pv
+    if ($pv -and $pv -ne '0.0.0.0') { return $true }
+  }
+  return $false
+}
+
 function Get-ElectronPath {
   $exe = Join-Path $Root 'node_modules\electron\dist\electron.exe'
   if (Test-Path $exe) { return $exe } else { return $null }
 }
 
-# Makes "Steam Trend Desk.exe": a copy of electron.exe next to it with the app's icon and name, plus a
-# resources\app stub that points it at this folder's electron\main.cjs, so it opens the app with no
-# script or arguments. npm ci replaces the dist folder, so Setup and apply-update.ps1 call this again.
-# Returns the exe's path, or $null when Electron isn't installed.
+# Returns the desktop app's exe: the Rust app when it's there and WebView2 is installed; otherwise it makes
+# the Electron one, "Steam Trend Desk.exe": a copy of electron.exe with the app's icon and name, plus a
+# resources\app stub that points it at this folder's electron\main.cjs, so it opens the app with no script
+# or arguments (npm ci replaces the dist folder, so Setup and apply-update.ps1 call this again).
+# $null when neither is available (the shortcuts then use the browser-window launcher).
 function Ensure-DesktopLauncher {
   $ErrorActionPreference = 'Continue'
+  if ((Test-Path $RustApp) -and (Test-WebView2)) { return $RustApp }
   $dist = Join-Path $Root 'node_modules\electron\dist'
   $src = Join-Path $dist 'electron.exe'
   if (-not (Test-Path $src)) { return $null }

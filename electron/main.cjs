@@ -1,4 +1,6 @@
-// Steam Trend Desk as a desktop app (Electron). The window is the app's own, with a Steam-style
+// Steam Trend Desk as a desktop app (Electron). Superseded by the Rust app (desktop/): when that's installed
+// (desktop\bin\Steam Trend Desk.exe) and Windows has WebView2, this hands over once (handOverToRust) and
+// closes. It stays as the fallback for a PC without WebView2. The window is the app's own, with a Steam-style
 // title bar drawn by the page (components/DeskTitleBar.tsx) and Windows' native min/max/close
 // buttons over it (titleBarOverlay). The Next.js site still runs as a local server on port 3777,
 // started here with the system Node.js, so research keeps running through Claude Code on the
@@ -491,8 +493,29 @@ ipcMain.on("desk:nav", (_e, dir) => {
   if (dir === "back" || dir === "forward") step(dir);
 });
 
+// ---- Hand over to the Rust desktop app ----
+const RUST_EXE = path.join(ROOT, "desktop", "bin", "Steam Trend Desk.exe");
+
+/** Points the shortcuts at the Rust app (launcher/switch-desktop.ps1), opens it and returns true; false keeps Electron. */
+function handOverToRust() {
+  if (process.platform !== "win32" || process.env.STD_KEEP_ELECTRON || !fs.existsSync(RUST_EXE)) return false;
+  const r = spawnSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(ROOT, "launcher", "switch-desktop.ps1")], { cwd: ROOT, windowsHide: true, timeout: 60_000 });
+  if (r.status !== 0) {
+    log("Keeping the Electron app (the Rust app couldn't be switched to)");
+    return false;
+  }
+  const link = process.argv.find((a) => a.startsWith("steamtrenddesk:"));
+  spawn(RUST_EXE, link ? [link] : [], { cwd: ROOT, detached: true, stdio: "ignore" }).unref();
+  log("Handed over to the Rust desktop app");
+  return true;
+}
+
 // ---- Start ----
 app.whenReady().then(async () => {
+  if (handOverToRust()) {
+    app.quit();
+    return;
+  }
   // steamtrenddesk: links (from the app's own Windows notifications) open this app.
   // Steam Trend Desk.exe knows its app (resources\app stub); plain electron.exe needs the folder as an argument.
   const branded = !/^electron(\.exe)?$/i.test(path.basename(process.execPath));

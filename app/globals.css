@@ -706,7 +706,8 @@ code, pre, kbd { font-family: var(--code); }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .cat.v-build { background: color-mix(in srgb, var(--good) 3%, var(--bg-2)); } }
 :root[data-theme="light"] .cat.v-build { background: color-mix(in srgb, var(--good) 3%, var(--bg-2)); }
 
-/* ---- Desktop app (Electron): title bar and update panel, only under html[data-desk] ---- */
+/* ---- Desktop app: title bar and update panel, only under html[data-desk]. The Rust app (desktop/) adds
+   html[data-shell="tauri"]: it draws its own window buttons (.desk-winctl), so no space is kept for Windows'. ---- */
 .link-btn { background: none; border: 0; padding: 0; font: 600 13px var(--sans); color: var(--accent); cursor: pointer; }
 .link-btn:hover { text-decoration: underline; }
 html[data-desk] { --desk-h: 40px; }
@@ -758,6 +759,13 @@ html[data-desk] .masthead > .nav-link, html[data-desk] .controls > .nav-link { d
   width: min(380px, calc(100vw - 24px)); padding: 16px 18px; display: grid; gap: 10px; -webkit-app-region: no-drag; user-select: text;
   background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
+html[data-shell="tauri"] .desk-bar { padding-right: 0; }
+html[data-shell="tauri"] .desk-panel { right: 12px; }
+.desk-winctl { display: flex; align-items: stretch; flex: none; }
+.desk-winctl button { width: 46px; display: grid; place-items: center; border: 0; background: transparent; color: var(--titlebar-text); cursor: pointer; }
+.desk-winctl button:hover { background: color-mix(in srgb, var(--titlebar-on) 12%, transparent); color: var(--titlebar-on); }
+.desk-winctl button.close:hover { background: #c42b1c; color: #fff; }
+.desk-winctl svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; }
 .desk-panel-title { margin: 0; font: 600 16px var(--sans); color: var(--text); text-transform: none; letter-spacing: 0; }
 .desk-panel-sub { margin: 0; font-size: 13px; color: var(--muted); }
 .desk-changes { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; display: grid; border-top: 1px solid var(--line); }

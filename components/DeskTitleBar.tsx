@@ -6,12 +6,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { relative } from "@/lib/format";
 
 /**
- * The desktop app's title bar (only inside the Electron window, see electron/main.cjs; in a
- * browser this renders nothing). It takes the colour of the page's top glow so it reads as part of the
- * page: back/forward, the app's sections as tabs,
- * and, only when GitHub has something new, a green "Update available" button that opens the
- * update panel. Updating always waits for a click. Windows draws its own min/max/close buttons
- * at the right edge (titleBarOverlay), so the bar leaves that space free.
+ * The desktop app's title bar (only inside the desktop app; in a browser this renders nothing). It takes
+ * the colour of the page's top glow so it reads as part of the page: back/forward, the app's sections as
+ * tabs, and, only when GitHub has something new, a green "Update available" button that opens the update
+ * panel. Updating always waits for a click. In the Rust app (desktop/, `desk.shell === "tauri"`) the bar
+ * draws the min/max/close buttons and is the window's drag area (data-tauri-drag-region); in the older
+ * Electron app Windows draws those buttons over the right edge (titleBarOverlay), so the bar leaves room.
  */
 
 interface UpdateChange {
@@ -40,6 +40,10 @@ interface DeskApi {
   onOpenUpdate(fn: () => void): () => void;
   setTheme(mode: "dark" | "light"): void;
   nav(dir: "back" | "forward"): void;
+  /** "tauri" in the Rust app; missing in the Electron one. */
+  shell?: string;
+  /** Rust app only: the window buttons. */
+  win?(action: "minimize" | "maximize" | "close"): void;
 }
 declare global {
   interface Window {
@@ -151,7 +155,7 @@ export default function DeskTitleBar() {
   const active = (href: string) => (href === "/" ? pathname === "/" || pathname.startsWith("/weekly") || pathname.startsWith("/monthly") : pathname === href || pathname.startsWith(`${href}/`));
 
   return (
-    <header className={scrolled ? "desk-bar scrolled" : "desk-bar"}>
+    <header className={scrolled ? "desk-bar scrolled" : "desk-bar"} data-tauri-drag-region>
       <div className="desk-nav-arrows">
         <button type="button" onClick={() => desk.nav("back")} aria-label="Back" title="Back (Alt+Left)">
           <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -171,7 +175,7 @@ export default function DeskTitleBar() {
           </Link>
         ))}
       </nav>
-      <div className="desk-right">
+      <div className="desk-right" data-tauri-drag-region>
         {available && (
           <button ref={pillRef} type="button" className="desk-update" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((o) => !o)}>
             <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -181,6 +185,7 @@ export default function DeskTitleBar() {
           </button>
         )}
       </div>
+      {desk.shell === "tauri" && desk.win && <WindowControls win={desk.win} />}
 
       {open && u && (
         <div ref={panelRef} className="desk-panel" role="dialog" aria-label="App updates">
@@ -254,5 +259,28 @@ export function CheckForUpdates() {
         Check for updates
       </button>
     </>
+  );
+}
+
+/** Minimize / maximize / close, drawn like Windows' own caption buttons (Rust app only). */
+function WindowControls({ win }: { win: NonNullable<DeskApi["win"]> }) {
+  return (
+    <div className="desk-winctl">
+      <button type="button" onClick={() => win("minimize")} aria-label="Minimize" title="Minimize">
+        <svg viewBox="0 0 10 10" aria-hidden="true">
+          <path d="M0 5h10" />
+        </svg>
+      </button>
+      <button type="button" onClick={() => win("maximize")} aria-label="Maximize" title="Maximize">
+        <svg viewBox="0 0 10 10" aria-hidden="true">
+          <rect x="0.5" y="0.5" width="9" height="9" />
+        </svg>
+      </button>
+      <button type="button" className="close" onClick={() => win("close")} aria-label="Close" title="Close">
+        <svg viewBox="0 0 10 10" aria-hidden="true">
+          <path d="M0 0l10 10M10 0 0 10" />
+        </svg>
+      </button>
+    </div>
   );
 }
