@@ -3,8 +3,10 @@
 
 $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$Port = 3777
-$Url = "http://localhost:$Port"
+# The Next.js server, private to this PC. The desktop app shows its own server on 3777 (desktop/src/web),
+# which draws some pages itself and passes the rest through to this one.
+$Port = 3778
+$Url = "http://127.0.0.1:$Port"
 $DataDir = Join-Path $Root '.data'
 $LogDir = Join-Path $DataDir 'logs'
 # The app window gets its own browser profile so we can tell when it is closed.
@@ -72,7 +74,7 @@ function Start-Server {
   if (Test-ServerUp) { return }
   $next = Join-Path $Root 'node_modules\next\dist\bin\next'
   Write-Log 'launcher' "Starting server on port $Port"
-  Start-Process -FilePath 'node' -ArgumentList "`"$next`"", 'start', '-p', $Port `
+  Start-Process -FilePath 'node' -ArgumentList "`"$next`"", 'start', '-p', $Port, '-H', '127.0.0.1' `
     -WorkingDirectory $Root -WindowStyle Hidden `
     -RedirectStandardOutput (Join-Path $LogDir 'server.out.log') `
     -RedirectStandardError (Join-Path $LogDir 'server.err.log') | Out-Null

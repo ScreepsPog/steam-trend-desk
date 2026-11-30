@@ -11,6 +11,7 @@
 mod server;
 mod updater;
 mod util;
+mod web;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -21,7 +22,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
-use server::BASE;
+use server::{BACKEND as BASE, FRONT};
 use updater::UpdateState;
 
 const CHECK_EVERY: Duration = Duration::from_secs(3 * 3600);
@@ -178,7 +179,7 @@ fn show_error(app: &AppHandle, shell: &S, error: &str) {
 
 /// Opens an app page: through the loading page, which replaces itself with it (so Back can't return there).
 fn open_app(app: &AppHandle, shell: &S, path: &str) {
-    let url = format!("{}{}", BASE, path);
+    let url = format!("{}{}", FRONT, path);
     match main_window(app) {
         Some(w) if !on_loading_page(&w) => {
             let _ = w.eval(&format!("location.href = {}", json!(url)));
@@ -295,8 +296,34 @@ fn prepare_and_open(app: &AppHandle, shell: &S, path: &str) -> Result<(), String
         *shell.server.lock().unwrap() = child;
         shell.server_ready.store(true, Ordering::SeqCst);
     }
+    start_front(root)?;
     open_app(app, shell, path);
     Ok(())
+}
+
+/// The app's own server on 3777 (web/mod.rs), once per run. An older version's Next.js server may still
+/// hold the port (it used 3777 before 3.0): that one is stopped first.
+fn start_front(root: &Path) -> Result<(), String> {
+    static STARTED: AtomicBool = AtomicBool::new(false);
+    if STARTED.load(Ordering::SeqCst) {
+        return Ok(());
+    }
+    for attempt in 0..6 {
+        match web::start(root) {
+            Ok(()) => {
+                STARTED.store(true, Ordering::SeqCst);
+                return Ok(());
+            }
+            Err(e) => {
+                util::log(root, &format!("Port {} is busy ({}); freeing it", web::FRONT_PORT, e));
+                if attempt == 0 {
+                    server::free_port(web::FRONT_PORT);
+                }
+                std::thread::sleep(Duration::from_millis(700));
+            }
+        }
+    }
+    Err(format!("Another program is using port {}, so the app can't open. Restart the PC, then open the app again.", web::FRONT_PORT))
 }
 
 fn stop_server(shell: &S) {
@@ -859,7 +886,7 @@ fn main() {
                 .on_navigation(move |url| {
                     let ok = url.scheme() == "tauri"
                         || url.host_str() == Some("tauri.localhost")
-                        || (url.host_str() == Some("localhost") && url.port() == Some(server::PORT))
+                        || (url.host_str() == Some("localhost") && url.port() == Some(web::FRONT_PORT))
                         || url.scheme() == "about";
                     if !ok {
                         util::open_external(url.as_str());

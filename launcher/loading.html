@@ -31,7 +31,7 @@
   <h1>Steam Trend Desk</h1>
   <p id="msg">Starting…</p>
 <script>
-  var APP = 'http://localhost:3777';
+  var APP = 'http://127.0.0.1:3778';
   // Optional in-app path to open (from a notification link); only plain paths are allowed.
   var to = new URLSearchParams(location.search).get('to') || '/';
   if (!/^\/[A-Za-z0-9\/_?=&.%-]*$/.test(to)) to = '/';

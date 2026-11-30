@@ -1,6 +1,7 @@
 //! The app's local Next.js server: built with the system Node.js when the source is newer than the last
-//! build (same rule as launcher/common.ps1 Test-BuildStale), started on port 3777 (or reused when one is
-//! already running, e.g. from the 6 AM task) and stopped when the app closes.
+//! build (same rule as launcher/common.ps1 Test-BuildStale), started privately on 127.0.0.1:3778 (or
+//! reused when one is already running, e.g. from the 6 AM task) and stopped when the app closes. The
+//! window talks to the app's own server on 3777 (web/mod.rs), which passes what it doesn't draw itself here.
 
 use std::fs::{self, OpenOptions};
 use std::net::{SocketAddr, TcpStream};
@@ -10,12 +11,19 @@ use std::time::{Duration, SystemTime};
 
 use crate::util;
 
-pub const PORT: u16 = 3777;
-pub const BASE: &str = "http://localhost:3777";
+pub const PORT: u16 = 3778;
+/// The Next.js server (private: only this app, the 6 AM task and launcher scripts talk to it).
+pub const BACKEND: &str = "http://127.0.0.1:3778";
+/// The address the window shows (the app's own server, web/mod.rs).
+pub const FRONT: &str = "http://localhost:3777";
+
+pub fn port_in_use(port: u16) -> bool {
+    let addr: SocketAddr = ([127, 0, 0, 1], port).into();
+    TcpStream::connect_timeout(&addr, Duration::from_millis(400)).is_ok()
+}
 
 pub fn port_open() -> bool {
-    let addr: SocketAddr = ([127, 0, 0, 1], PORT).into();
-    TcpStream::connect_timeout(&addr, Duration::from_millis(400)).is_ok()
+    port_in_use(PORT)
 }
 
 fn newest(p: &Path) -> SystemTime {
@@ -70,7 +78,7 @@ pub fn start(root: &Path) -> Result<Option<Child>, String> {
     let log = OpenOptions::new().create(true).append(true).open(util::logs_dir(root).join("server.out.log")).map_err(|e| e.to_string())?;
     let bin = next_bin(root);
     let mut cmd = util::hidden("node");
-    cmd.args([bin.to_string_lossy().as_ref(), "start", "-p", &PORT.to_string()])
+    cmd.args([bin.to_string_lossy().as_ref(), "start", "-p", &PORT.to_string(), "-H", "127.0.0.1"])
         .current_dir(root)
         .stdin(Stdio::null())
         .stdout(log.try_clone().map_err(|e| e.to_string())?)
@@ -96,7 +104,20 @@ pub fn start(root: &Path) -> Result<Option<Child>, String> {
     Err("The local server didn't start. See server.out.log in the logs folder.".into())
 }
 
-/// Stops the server on port 3777: ours, or one the morning run left behind.
+/// Stops whatever listens on a port (Windows; elsewhere nothing): an older version's server left on 3777.
+pub fn free_port(port: u16) {
+    #[cfg(windows)]
+    {
+        let script = format!("Get-NetTCPConnection -LocalPort {} -State Listen -ErrorAction SilentlyContinue | ForEach-Object {{ taskkill /PID $_.OwningProcess /T /F }}", port);
+        let mut k = util::hidden("powershell.exe");
+        k.args(["-NoProfile", "-Command", &script]);
+        let _ = util::run(k, Duration::from_secs(20));
+    }
+    #[cfg(not(windows))]
+    let _ = port;
+}
+
+/// Stops the Next.js server: ours, or one the morning run left behind.
 pub fn stop(child: Option<Child>) {
     #[cfg(windows)]
     {
@@ -110,10 +131,7 @@ pub fn stop(child: Option<Child>) {
                 Duration::from_secs(15),
             );
         } else if port_open() {
-            let script = format!("Get-NetTCPConnection -LocalPort {} -State Listen -ErrorAction SilentlyContinue | ForEach-Object {{ taskkill /PID $_.OwningProcess /T /F }}", PORT);
-            let mut k = util::hidden("powershell.exe");
-            k.args(["-NoProfile", "-Command", &script]);
-            let _ = util::run(k, Duration::from_secs(20));
+            free_port(PORT);
         }
     }
     #[cfg(not(windows))]
@@ -127,7 +145,7 @@ pub fn stop(child: Option<Child>) {
 
 /// A research run or one of the follow-ups (weekly review, ideas, China) is in progress.
 pub fn research_running() -> bool {
-    match util::http_get(&format!("{}/api/research/status?light=1", BASE), None, Duration::from_secs(5)) {
+    match util::http_get(&format!("{}/api/research/status?light=1", BACKEND), None, Duration::from_secs(5)) {
         Ok(body) => serde_json::from_str::<serde_json::Value>(&body)
             .map(|v| v["state"] == "running" || v["weekly"] == true)
             .unwrap_or(false),

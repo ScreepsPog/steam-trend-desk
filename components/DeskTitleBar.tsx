@@ -11,7 +11,8 @@ import { relative } from "@/lib/format";
  * tabs, "Check for updates" (or, when GitHub has something new, a green "Update available") that opens the
  * update panel, and the min/max/close buttons. Updating always waits for a click. The desktop app
  * (desktop/) checks the moment it opens and remembers the last result, so the green button is there as
- * soon as the page is. The bar is the window's drag area (data-tauri-drag-region).
+ * soon as the page is. The bar is the window's drag area (data-tauri-drag-region). The pages the desktop app
+ * draws itself (desktop/src/web) get the same bar from desktop/ui/desk.js: keep the two in step.
  */
 
 interface UpdateChange {
