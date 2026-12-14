@@ -1,8 +1,21 @@
 # Steam Trend Desk
 
-Which kinds of PC games should an indie team look at on Steam right now? This app answers that with a daily research report. The core is a ranked board of game categories (Build / Consider / Careful / Avoid), each with odds, price band, team scope, winning hook and example hits. Around it are the indie playbook, genre odds, breakouts and live Steam player counts. Steam numbers are referenced to SteamDB.
+Which games could a small team realistically build for Steam? Steam Trend Desk ranks categories each day and puts demand, price, team size and development time side by side.
 
-**It costs nothing extra.** Research runs through Claude Code on your PC, signed in with your Claude Pro or Max subscription, so it uses your plan's usage limits instead of API billing. The live Steam player chart uses Valve's free public API.
+![Dark category board comparing automation games, job simulators and co-op adventures by review pace, price and scope](docs/categories.png)
+
+**Start with your constraints.** In this sample, the automation concept calls for 1–3 people over 4–8 months. The co-op adventure calls for 3–6 people over 9–15 months. Both earned a **Build** rating, but only one fits a two-person team.
+
+<details>
+<summary>See the daily briefing in light mode</summary>
+
+![Daily report with a short market summary, genre odds, typical prices and category momentum](docs/report.png)
+
+The daily briefing links the recommendations to examples and sources. Open Trends to compare past reports, or Genre odds to see how often releases in each genre clear the success threshold.
+
+</details>
+
+**Requirements.** Research runs through Claude Code on your Windows PC using your Claude Pro or Max subscription and counts toward your plan limits. The live Steam player chart uses Valve's free public API.
 
 ## Run it on Windows (double-click)
 
